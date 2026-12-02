@@ -1,0 +1,11 @@
+{
+  "name": "design-doc",
+  "version": "0.18.9",
+  "description": "Run an assumptions-first architecture design — stable-ID registers, decision-by-question rounds, adversarial review, spikes — and ship it as an interactive HTML doc plus PDF, with cc-present MCP App / AskQuestion interview guidance and Cursor Canvas summaries.",
+  "author": {
+    "name": "Yasyf Mohamedali"
+  },
+  "repository": "https://github.com/yasyf/cc-skills",
+  "license": "MIT",
+  "skills": "./skills/"
+}

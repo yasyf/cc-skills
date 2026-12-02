@@ -1,0 +1,11 @@
+{
+  "name": "writing-docs",
+  "version": "0.7.6",
+  "description": "Apply Diataxis modes, a technical-builder voice, the canonical README skeleton (one live install path, install-to-quickstart coherence, no internals), and a slop-cop prose-lint pass when writing project documentation, READMEs, tutorials, how-tos, or reference.",
+  "author": {
+    "name": "Yasyf Mohamedali"
+  },
+  "repository": "https://github.com/yasyf/cc-skills",
+  "license": "MIT",
+  "skills": "./skills/"
+}

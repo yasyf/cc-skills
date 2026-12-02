@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "command": "bash \"${CURSOR_PLUGIN_ROOT}/scripts/install-binary.sh\" >/dev/null 2>&1 || true"
+      }
+    ]
+  }
+}

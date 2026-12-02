@@ -1,0 +1,12 @@
+{
+  "name": "orca",
+  "version": "0.1.98",
+  "description": "Launch Orca workers on a Sprite or a local worktree, reclaim what a settled Dispatch left behind, and diagnose a stuck lane, with a repository's values checked in once as .orca.json.",
+  "author": {
+    "name": "Yasyf Mohamedali"
+  },
+  "repository": "https://github.com/yasyf/cc-skills",
+  "license": "MIT",
+  "skills": "./skills/",
+  "agents": "./agents/"
+}

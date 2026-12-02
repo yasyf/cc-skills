@@ -1,0 +1,12 @@
+{
+  "name": "agent-browser-with-cookies",
+  "version": "0.12.10",
+  "description": "Run authenticated agent-browser sessions by reusing your local browser login — cookies for one or more hosts behind one Touch ID tap (cookiesync CLI), through one ab entry point: Browserbase cloud when its key resolves, local stealth browser otherwise. macOS.",
+  "author": {
+    "name": "Yasyf Mohamedali"
+  },
+  "repository": "https://github.com/yasyf/cc-skills",
+  "license": "MIT",
+  "skills": "./skills/",
+  "hooks": "./.cursor-plugin/hooks.json"
+}

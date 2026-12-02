@@ -1,0 +1,11 @@
+{
+  "name": "plans",
+  "version": "0.1.1",
+  "description": "Write a plan in plan mode with code-grounded fix steps and a workflow table, and answer a code review that re-enters plan mode with every comment carried verbatim.",
+  "author": {
+    "name": "Yasyf Mohamedali"
+  },
+  "repository": "https://github.com/yasyf/cc-skills",
+  "license": "MIT",
+  "skills": "./skills/"
+}

@@ -1,0 +1,11 @@
+{
+  "name": "live-dashboard",
+  "version": "0.5.15",
+  "description": "A live dashboard assembled per task from typed components: PRs waiting for review, stack landing previews, Slack test-thread feeds, latency percentiles, design gates, Datadog monitors, cci lanes, and local components, plus Cursor Canvas snapshots and Cloud Agent App hosting.",
+  "author": {
+    "name": "Yasyf Mohamedali"
+  },
+  "repository": "https://github.com/yasyf/cc-skills",
+  "license": "MIT",
+  "skills": "./skills/"
+}
