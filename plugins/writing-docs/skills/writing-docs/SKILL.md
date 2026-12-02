@@ -95,6 +95,12 @@ slop-cop check path/to/page.md --lang=markdown
 
 slop-cop is a Go binary (the `slop-cop` plugin, GitHub Releases, or `go install`), not a PyPI package — never `uvx slop-cop`. If it isn't on PATH, run the `slop-cop:slop-cop-check` skill, which bootstraps the binary. Use `--lang=markdown` for `.md`, `.mdx`, and `.qmd` so code blocks, links, headings, and front matter are masked (`.qmd` is not auto-detected). A finding is a prompt for judgment, not an order: the full keep/fix triage policy lives in `references/voice-and-style.md`. Run slop-cop in CI as a report, not a hard gate, and never reflow pre-existing untouched lines to satisfy it.
 
+## Cursor (IDE, Cloud Agents, cursor-agent)
+
+When `slop-cop` is not on `PATH`, run `"${CURSOR_PLUGIN_ROOT}/../slop-cop/bin/slop-cop"` or invoke the `slop-cop-check` skill — still never `uvx slop-cop`.
+
+Present read-only multi-page audit tables and merge maps in Cursor Canvas (`WriteCanvas`) instead of wide chat tables. Use `AskQuestion` for single editorial picks (mode, audience, or framing), and use the `cc-present` MCP App when a docs consolidation needs per-page keep/merge/kill verdicts.
+
 ## The reference map
 
 | Reference | Open it when |

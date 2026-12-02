@@ -60,4 +60,18 @@ When the user reviews your code (inline diff comments, a numbered list, review-s
 ## Questions instead of approval
 
 When the user answers a plan with questions, answer them conversationally, offer
-picks through `AskUserQuestion`, and edit the plan only after the user chooses.
+picks through `AskUserQuestion` (or `AskQuestion` in Cursor), and edit the plan
+only after the user chooses.
+
+## Cursor (IDE, Cloud Agents, cursor-agent)
+
+Cursor Plan Mode drafts a Markdown plan and waits for explicit user
+confirmation instead of calling `ExitPlanMode`. Keep the same five-section
+shape (Context, Approach, Potential Pitfalls, Workflow Plan, Verification),
+finish code research before presenting the plan, and use `AskQuestion` wherever
+this skill names `AskUserQuestion`.
+
+For multi-phase dependency graphs or architecture comparisons, publish a
+companion Cursor Canvas (`WriteCanvas`, using `computeDAGLayout` for phase
+DAGs). When a code review needs per-item verdicts across many findings, use the
+`cc-present` MCP App instead of prose lists.

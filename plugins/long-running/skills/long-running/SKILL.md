@@ -63,7 +63,7 @@ Two more things are his because the machine works that way: a PR of the guarded 
 
 | Page | Read when |
 |---|---|
-| `start` | starting, resuming, after a compaction |
+| `start` | starting, resuming, compaction; Cursor Projects (Cloud) |
 | `records` | sending or reading a record |
 | `communicator` | you are the communicator |
 | `coordinator` | you are the coordinator |
