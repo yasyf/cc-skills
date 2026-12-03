@@ -45,7 +45,8 @@ no `.orca.json` passes the variables itself.
 
 Implementation beyond a few edits does not launch here: it runs on
 gemini-4-neon as a Cursor cloud agent through the repo's Cursor skill (the
-monorepo's `cursor-cloud`), or as a local `agent --prompt-file <brief>` where the repo has none.
+monorepo's `cursor-cloud`), or, where the repo has none, as a local Cursor agent
+through the Sonnet `orca:cursor-local` subagent, which launches it and opens its PR.
 Claude and Codex lanes, and test workers, default to an unused preinstalled Sprite agents
 workspace. The launcher claims it exclusively, refreshes the requested ref
 shallowly, prepares the agent, and attaches the native Task in one invocation.
