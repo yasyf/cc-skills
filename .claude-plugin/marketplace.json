@@ -55,10 +55,10 @@
         "source": "git-subdir",
         "url": "https://github.com/yasyf/cc-skills",
         "path": "plugins/gen-image",
-        "ref": "gen-image--v0.1.1"
+        "ref": "gen-image--v0.1.2"
       },
       "description": "Generate project images — mascot logos, README banners (dark/light), social cards, illustrations — via the OpenAI Images API with local under-1MiB compression.",
-      "version": "0.1.1"
+      "version": "0.1.2"
     },
     {
       "name": "gh-profile",
@@ -143,10 +143,10 @@
         "source": "git-subdir",
         "url": "https://github.com/yasyf/cc-skills",
         "path": "plugins/orca",
-        "ref": "orca--v0.1.103"
+        "ref": "orca--v0.1.104"
       },
       "description": "Launch Orca workers on a Sprite or a local worktree, reclaim what a settled Dispatch left behind, and diagnose a stuck lane, with a repository's values checked in once as .orca.json.",
-      "version": "0.1.103"
+      "version": "0.1.104"
     },
     {
       "name": "long-running",
