@@ -23,7 +23,7 @@
       "name": "repo-bootstrap",
       "source": "plugins/repo-bootstrap",
       "description": "Bootstrap new projects and repos with base conventions plus opinionated Python, Go, and Swift layers (SPM package/CLI or Xcode app), each with opt-in docs/release features.",
-      "version": "0.61.81"
+      "version": "0.61.82"
     },
     {
       "name": "llm-prompts",
