@@ -87,6 +87,7 @@ PUSH_ROUNDS = 10
 PUSH_SECONDS = 120
 BUNDLE_FILE = "save.bundle"
 BUNDLE_EXIT = 3
+NO_CHECKOUT_EXIT = 4
 BUNDLES = STATE_HOME / "orca-gc" / "bundles"
 REVIVE_S = 180
 BACKOFF_FIRST_S = 15 * 60
@@ -668,16 +669,18 @@ class CcRemote:
         config = Path(os.environ["CC_REMOTE_CONFIG"]).read_text()
         return Sprite(workspace, "", "", f"/home/sprite/{CONFIG_REPOSITORY.search(config)[1]}", "")
 
-    def checkout(self, sprite: Sprite) -> Checkout | str:
+    def checkout(self, sprite: Sprite) -> Checkout | str | None:
         git_c = f"git -C {shlex.quote(sprite.root)}"
         off_origin = f"{{ {git_c} for-each-ref --format='%(refname) %(refname:short) %(objectname)' refs/heads refs/stash | while read -r ref name tip; do [ -z \"$({git_c} rev-list -1 \"$ref\" --not HEAD --remotes=origin)\" ] || printf '%s:%s:%s ' \"$name\" \"$tip\" \"$({git_c} rev-list --first-parent --max-parents=0 \"$ref\" --not HEAD --remotes=origin)\"; done; echo; }}"
         changed = f"{{ {git_c} worktree list --porcelain | sed -n 's/^worktree //p' | while read -r tree; do [ ! -e \"$tree\" ] || {{ if listed=$(git -C \"$tree\" status --porcelain); then files=$(printf %s \"$listed\" | grep -vc -e '^ D' -e '^D '); else files={UNREADABLE}; fi; [ \"$files\" = 0 ] || printf '%s %s\\t' \"$files\" \"$tree\"; }}; done; echo; }}"
-        script = f"{git_c} remote get-url origin && {off_origin} && {changed} && {git_c} status --porcelain=v2 --branch"
+        script = f"[ -e {shlex.quote(sprite.root)} ] || exit {NO_CHECKOUT_EXIT}; {git_c} remote get-url origin && {off_origin} && {changed} && {git_c} status --porcelain=v2 --branch"
         done = self.ssh(sprite, script)
         if mute(done):
             if failed := self.revive(sprite):
                 return Unreachable(f"ssh to {sprite.host} could not read {sprite.root}: {unanswered(done)}, and reviving it failed: {failed}")
             done = self.ssh(sprite, script)
+        if done.returncode == NO_CHECKOUT_EXIT:
+            return None
         if done.returncode != 0 or not done.stdout:
             return Unreachable(f"ssh to {sprite.host} could not read {sprite.root}: {unanswered(done)}")
         origin, off_origin, changed, *lines = done.stdout.splitlines()
@@ -837,6 +840,8 @@ def held(workspace: str, cc_remote: CcRemote) -> str | None:
     if (sprite := cc_remote.sprite(workspace)) is None:
         return None
     checkout = cc_remote.checkout(sprite)
+    if checkout is None:
+        return None
     return checkout if isinstance(checkout, str) else "; ".join(holdings(checkout, cc_remote.remote(checkout.repository))) or None
 
 
@@ -881,7 +886,7 @@ def destroy(workspace: str, lane: str, cc_remote: CcRemote, unverified: bool = F
             if refusal := cc_remote.destroy(sprite):
                 raise Unsaved(refusal) from None
             return f"destroyed {workspace} unverified, as its work could not be read: {unread}"
-        if holding := unsaved(checkout, cc_remote.remote(checkout.repository)):
+        if checkout is not None and (holding := unsaved(checkout, cc_remote.remote(checkout.repository))):
             raise Unsaved(holding)
         if refusal := cc_remote.destroy(sprite):
             raise Unsaved(refusal)
@@ -892,6 +897,8 @@ def save(workspace: str, lane: str, cc_remote: CcRemote) -> str | None:
     if (sprite := cc_remote.sprite(workspace)) is None:
         return f"cc-remote records no Sprite {workspace}, so nothing on it was read or saved"
     checkout = cc_remote.checkout(sprite)
+    if checkout is None:
+        return None
     if isinstance(checkout, str):
         raise (Unread if isinstance(checkout, Unreachable) else Unsaved)(checkout)
     remote = cc_remote.remote(checkout.repository)
@@ -976,7 +983,7 @@ def sprite_action(worker: Worker, sprite: Sprite, live_workspaces: set[str], end
     checkout = cc_remote.checkout(sprite)
     if isinstance(checkout, str):
         return Action("keep", sprite.workspace, checkout)
-    if held := unsaved(checkout, cc_remote.remote(checkout.repository)):
+    if checkout is not None and (held := unsaved(checkout, cc_remote.remote(checkout.repository))):
         return Action("keep", sprite.workspace, held)
     return Action("destroy", sprite.workspace, f"dispatch {worker.dispatch}")
 

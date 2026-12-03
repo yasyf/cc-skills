@@ -597,7 +597,9 @@ API reads `running` while its sshd and `sprite exec` hang, with its disk as it
 was. The revive goes to stderr, and a read that fails again keeps the Sprite, except under `--destroy WORKSPACE LANE --unverified`, which destroys it unsaved and says so: the drive passes that only for a superseded attempt's Sprite, never a job's current worker. A branch whose first-parent history begins at a root commit
 GitHub's default branch shares no history with, such as the
 `cc-notes-source-live-v2` branch cc-notes pins its own records on, is no lane's
-work: `--held`, `--save`, `--destroy` and `--done` all pass over it. It reads through cc-remote alone, so a Sprite whose Dispatch
+work: `--held`, `--save`, `--destroy` and `--done` all pass over it. A Sprite with no checkout at its project root, such as a claimed
+spare whose prepare never cloned, holds nothing: `--held` prints nothing,
+`--save` saves nothing, and `--destroy` and a pass destroy it. It reads through cc-remote alone, so a Sprite whose Dispatch
 or environment Orca dropped is read too, and so is one whose task records no Orca worktree or terminal, as when
 `cc-remote orca prepare` failed before a worker started. A root whose job outlives the lane, such as one waiting on CI, reads it
 before `--done`: `--done` keeps such a Sprite, but it stops the lane that could

@@ -4,6 +4,7 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -173,7 +174,7 @@ SPRITE_WT = "repo_abc::/home/sprite/repo"
 
 
 class FakeCcRemote(orca_gc.CcRemote):
-    def __init__(self, hosted: dict[tuple[str, str], orca_gc.Sprite] | None = None, checkouts: dict[str, orca_gc.Checkout | str] | None = None, refusal: str | None = None):
+    def __init__(self, hosted: dict[tuple[str, str], orca_gc.Sprite] | None = None, checkouts: dict[str, orca_gc.Checkout | str | None] | None = None, refusal: str | None = None):
         self.hosted = hosted or {}
         self.checkouts = checkouts or {}
         self.refusal = refusal
@@ -185,7 +186,7 @@ class FakeCcRemote(orca_gc.CcRemote):
     def task(self, workspace: str) -> tuple[dict, orca_gc.Sprite] | None:
         return next((({"worktreeId": worktree, "terminal": terminal}, sprite) for (worktree, terminal), sprite in self.hosted.items() if sprite.workspace == workspace), None)
 
-    def checkout(self, sprite: orca_gc.Sprite) -> orca_gc.Checkout | str:
+    def checkout(self, sprite: orca_gc.Sprite) -> orca_gc.Checkout | str | None:
         return self.checkouts.get(sprite.workspace, checkout(sprite.root))
 
     def remote(self, slug: str) -> orca_gc.Remote:
@@ -1001,6 +1002,11 @@ class SpriteTest(unittest.TestCase):
         self.assertEqual((tally, cc_remote.destroyed, orca.calls), ({"destroyed": 1}, ["pool-abc"], []))
         self.assertIn("destroyed pool-abc dispatch ctx_s", out)
 
+    def test_a_settled_lanes_sprite_with_no_checkout_is_destroyed(self):
+        cc_remote = FakeCcRemote(self.hosted, {"pool-abc": None})
+        tally, _ = run_gc(FakeOrca([sprite_row("ctx_s")]), FakeGit({}), cc_remote=cc_remote)
+        self.assertEqual((tally, cc_remote.destroyed), ({"destroyed": 1}, ["pool-abc"]))
+
     def test_a_pass_keeps_a_sprite_another_reclaim_is_destroying(self):
         cc_remote = FakeCcRemote(self.hosted)
         with orca_gc.one_destroy("pool-abc"):
@@ -1551,6 +1557,14 @@ class SpriteReadTest(unittest.TestCase):
         _, cc_remote, _ = self.sprite()
         self.assertEqual(cc_remote.checkout(cc_remote.sprite("pool-abc")).off_origin, ())
         self.assertIsNone(orca_gc.held("pool-abc", cc_remote))
+        self.assertEqual((orca_gc.destroy("pool-abc", "demo-j1", cc_remote), cc_remote.destroyed), ("destroyed pool-abc", ["pool-abc"]))
+
+    def test_a_sprite_with_no_checkout_holds_nothing_and_is_destroyed(self):
+        root, cc_remote, _ = self.sprite()
+        shutil.rmtree(root)
+        self.assertIsNone(cc_remote.checkout(cc_remote.sprite("pool-abc")))
+        self.assertIsNone(orca_gc.held("pool-abc", cc_remote))
+        self.assertIsNone(orca_gc.save("pool-abc", "demo-j1", cc_remote))
         self.assertEqual((orca_gc.destroy("pool-abc", "demo-j1", cc_remote), cc_remote.destroyed), ("destroyed pool-abc", ["pool-abc"]))
 
     def test_the_lanes_own_branches_and_stash_on_no_remote_are_still_held(self):
