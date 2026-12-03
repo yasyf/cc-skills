@@ -1,6 +1,6 @@
 {
   "name": "incident-retro",
-  "version": "0.7.53",
+  "version": "0.7.54",
   "description": "Write incident retrospectives as an interactive HTML page rendered from one canonical retro.json: outage windows, derived timing tiles, swimlane timeline, causes with evidence, action items with live GitHub state, Datadog and Slack snapshots, reader comments, and PDF export.",
   "author": {
     "name": "Yasyf Mohamedali"
