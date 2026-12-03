@@ -1,8 +1,8 @@
 """Local post-processing: center-band crops and size-capped encoders.
 
 The single home of the <1 MiB convention — quantized PNG for logos,
-quality-stepping WEBP/JPEG for everything else. Every byte committed to a
-repo goes through one of these encoders. Pure PIL; no network.
+quality-stepping WEBP/JPEG for everything else, with an alpha-keeping WEBP
+path for transparent output. Pure PIL; no network.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from io import BytesIO
 from PIL import Image
 
 MAX_BYTES = 1 << 20
+QUALITY_STEPS = range(92, 45, -5)
 
 
 def crop_band(source: bytes, height: int) -> Image.Image:
@@ -34,17 +35,20 @@ def encode_logo(logo: bytes) -> bytes:
     return out.getvalue()
 
 
-def encode_under_limit(image: Image.Image, fmt: str) -> bytes:
-    """Encode as WEBP or JPEG, stepping quality down from 92 until under 1 MiB."""
-    converted = image.convert("RGB")
-    for quality in range(92, 45, -5):
+def encode_under_limit(image: Image.Image, fmt: str, *, transparent: bool = False) -> bytes:
+    """Encode as WEBP or JPEG, stepping quality down from 92 until under 1 MiB.
+
+    transparent keeps the alpha channel (lossless) while the color steps down; WEBP only.
+    """
+    converted = image.convert("RGBA" if transparent else "RGB")
+    for quality in QUALITY_STEPS:
         out = BytesIO()
         converted.save(out, format=fmt, quality=quality)
         if out.tell() < MAX_BYTES:
             return out.getvalue()
-    sys.exit(f"ERROR: could not encode {fmt} under 1 MiB even at quality 50")
+    sys.exit(f"ERROR: could not encode {fmt} under 1 MiB even at quality {QUALITY_STEPS[-1]}")
 
 
-def reencode_under_limit(source: bytes, fmt: str) -> bytes:
+def reencode_under_limit(source: bytes, fmt: str, *, transparent: bool = False) -> bytes:
     """encode_under_limit for already-encoded image bytes."""
-    return encode_under_limit(Image.open(BytesIO(source)), fmt)
+    return encode_under_limit(Image.open(BytesIO(source)), fmt, transparent=transparent)

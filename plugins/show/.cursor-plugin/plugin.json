@@ -1,6 +1,6 @@
 {
   "name": "show",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "Choose the right surface before delivering anything to the human — prose, AskUserQuestion/AskQuestion, a static Artifact page or Cursor Canvas (WriteCanvas), or a live cc-present board.",
   "author": {
     "name": "Yasyf Mohamedali"

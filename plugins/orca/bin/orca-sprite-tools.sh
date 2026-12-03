@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [ $# -ne 1 ]; then
-  echo "usage: $0 <prepared-task.json>" >&2
+if [ $# -lt 1 ] || [ $# -gt 2 ]; then
+  echo "usage: $0 <prepared-task.json> [provider]" >&2
   exit 2
 fi
 task=$1
+provider=${2:-}
 released=("ccx yasyf/cc-context checksums.txt" "cc-notes yasyf/cc-notes SHA256SUMS.txt ccn")
 unfit=76
 
@@ -17,6 +18,10 @@ die() {
 forward=$(jq -er '[.forward.host, .forward.config, .projectRoot] | select(all(type == "string" and length > 0)) | @tsv' "$task") ||
   die "$task names no ssh forward host and config or no projectRoot, so no Sprite was reached"
 IFS=$'\t' read -r host config root <<<"$forward"
+if [ -z "$provider" ]; then
+  provider=$(jq -er '.provider | strings | select(length > 0)' "$task") ||
+    die "$task names no provider, so no tool was installed"
+fi
 
 words=()
 for entry in "${released[@]}"; do
@@ -80,6 +85,7 @@ printf -v args ' %q' "$root" "$((${#placed[@]} / 2))" ${placed[@]+"${placed[@]}"
 status=0
 {
   printf 'slack_token=%q\n' "$slack_token"
+  printf 'provider=%q\n' "$provider"
   cat <<'SPRITE'
 set -eu
 dest=$HOME/.local/bin
@@ -147,15 +153,35 @@ SHIM
   echo "gh through ccx vcs gh"
 fi
 slack_setup() {
-  local tries=0
+  local tries=0 unit_dir
   curl -fsSL --retry 3 -o "$staged/cc-slack.tar.gz" "$slack_url" || return 1
   echo "$slack_sha  $staged/cc-slack.tar.gz" | sha256sum -c --status || { echo "$slack_url does not hash to $slack_sha"; return 1; }
   tar -xzf "$staged/cc-slack.tar.gz" -C "$staged" cc-slack && chmod 755 "$staged/cc-slack" && mv -f "$staged/cc-slack" "$dest/cc-slack" || return 1
   printed=$(timeout 20 bash -lc "cc-slack --version" 2>/dev/null) || printed=
   [ "${printed##* }" = "$slack" ] || { echo "a login shell runs cc-slack printing '$printed', not $slack from $dest/cc-slack"; return 1; }
-  printf "exec '%s' 'supervise'\n" "$dest/cc-slack" >"$HOME/.cc-remote/services/cc-slack" || return 1
-  /.sprite/bin/sprite-env services get cc-slack >/dev/null 2>&1 ||
-    /.sprite/bin/sprite-env services create cc-slack --cmd "$HOME/.cc-remote/supervise.py" --args cc-slack --needs cc-remote-payload --duration 1ms --no-stream >/dev/null || return 1
+  if [ "$provider" = sprites ]; then
+    printf "exec '%s' 'supervise'\n" "$dest/cc-slack" >"$HOME/.cc-remote/services/cc-slack" || return 1
+    /.sprite/bin/sprite-env services get cc-slack >/dev/null 2>&1 ||
+      /.sprite/bin/sprite-env services create cc-slack --cmd "$HOME/.cc-remote/supervise.py" --args cc-slack --needs cc-remote-payload --duration 1ms --no-stream >/dev/null || return 1
+  else
+    unit_dir=$HOME/.config/systemd/user
+    mkdir -p "$unit_dir" || return 1
+    cat >"$unit_dir/cc-slack.service" <<UNIT || return 1
+[Unit]
+Description=cc-slack supervisor
+
+[Service]
+ExecStart=$dest/cc-slack supervise
+Environment=PATH=$dest:/usr/local/bin:/usr/bin:/bin
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=default.target
+UNIT
+    systemctl --user daemon-reload >/dev/null || return 1
+    systemctl --user enable --now cc-slack.service >/dev/null || return 1
+  fi
   sprite_config=$HOME/.config/cc-slack/sprite.toml
   mkdir -p "${sprite_config%/*}" && : >"$sprite_config" || return 1
   until (cd "$root" && PATH=$dest:$PATH CC_SLACK_BOT_TOKEN=$slack_token CC_SLACK_SOCKET_URL=post-only timeout 60 "$dest/cc-slack" login --post-only --config "$sprite_config" --email "$email" --repo "$root"); do
@@ -173,9 +199,13 @@ elif ! said=$(slack_setup 2>&1); then
 else
   echo "$said" | tail -n 1
 fi
-rustup=/.sprite/bin/rustup
-if ! sudo -n "$rustup" target list --installed --toolchain stable 2>/dev/null | grep -qx wasm32-unknown-unknown; then
-  sudo -n "$rustup" toolchain install stable --profile minimal --target wasm32-unknown-unknown --no-self-update >&2
+if [ "$provider" = sprites ]; then
+  rustup=(sudo -n /.sprite/bin/rustup)
+else
+  rustup=(rustup)
+fi
+if ! "${rustup[@]}" target list --installed --toolchain stable 2>/dev/null | grep -qx wasm32-unknown-unknown; then
+  "${rustup[@]}" toolchain install stable --profile minimal --target wasm32-unknown-unknown --no-self-update >&2
 fi
 echo "rust stable wasm32-unknown-unknown"
 zig=$HOME/.local/share/zig/0.14.0

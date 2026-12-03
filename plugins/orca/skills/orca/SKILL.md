@@ -1,6 +1,6 @@
 ---
 name: orca
-description: Launch and supervise Orca workers through the canonical Sprite prepare-and-attach entrypoint, with an explicit local route for Opus roots and the rare Fable assignment for the most sensitive work, and reclaim what a settled Dispatch left behind. Use for worker dispatch, native Run messaging, remote diagnosis, ending a done lane, or source return.
+description: Launch and supervise Orca workers through the canonical remote prepare-and-attach entrypoint (boat by default, or Sprites/namespace via config), with an explicit local route for Opus roots and the rare Fable assignment for the most sensitive work, and reclaim what a settled Dispatch left behind. Use for worker dispatch, native Run messaging, remote diagnosis, ending a done lane, or source return.
 ---
 
 # Orca workers
@@ -23,6 +23,7 @@ both tools read it from the working directory:
 {
   "ccRemote": "tools/cc-remote/bin/cc-remote",
   "ccRemoteConfig": "tools/cc-remote/config.yaml",
+  "provider": "boat",
   "repo": "<orca-repository-id>",
   "baseBranch": "origin/main",
   "sparse": [".agents", ".claude"]
@@ -31,8 +32,9 @@ both tools read it from the working directory:
 
 | Key | Environment variable it fills | Route |
 | --- | --- | --- |
-| `ccRemote` | `WORKER_CC_REMOTE`, the cc-remote CLI, a path from the checkout root or a PATH name | Sprite, and `orca-reclaim.py` |
-| `ccRemoteConfig` | `CC_REMOTE_CONFIG`, the cc-remote config, from the checkout root | Sprite, and `orca-reclaim.py` |
+| `ccRemote` | `WORKER_CC_REMOTE`, the cc-remote CLI, a path from the checkout root or a PATH name | remote, and `orca-reclaim.py` |
+| `ccRemoteConfig` | `CC_REMOTE_CONFIG`, the cc-remote config, from the checkout root | remote, and `orca-reclaim.py` |
+| `provider` | overrides `provider:` in the cc-remote config (`boat` by default; `sprites` and `namespace` also supported) | remote |
 | `repo` | `WORKER_REPO`, the Orca repository id | local |
 | `baseBranch` | `WORKER_BASE_BRANCH`, the branch a local worktree starts from | local |
 | `sparse` | leads `WORKER_SPARSE`, the local worktree's sparse cone | local |
@@ -47,8 +49,14 @@ Implementation beyond a few edits does not launch here: it runs on
 gemini-4-neon as a Cursor cloud agent through the repo's Cursor skill (the
 monorepo's `cursor-cloud`), or, where the repo has none, as a local Cursor agent
 through the Sonnet `orca:cursor-local` subagent, which launches it and opens its PR.
-Claude and Codex lanes, and test workers, default to an unused preinstalled Sprite agents
-workspace. The launcher claims it exclusively, refreshes the requested ref
+Never run its steps inline. A session that started before this plugin shipped the
+subagent has no such type in its agent list, and a named spawn of it silently runs
+a generic agent instead, so that session spawns a Sonnet `general-purpose` agent told
+to follow this plugin's `agents/cursor-local.md` as its system prompt. Either way the
+session runs `cci subscribe` before the first launch, since the agent's progress and
+exit reach it only over its cci channel.
+Claude and Codex lanes, and test workers, default to an unused preinstalled remote agents
+workspace for the configured provider (`boat` by default, from `.orca.json` `provider` or `provider:` in the cc-remote config; `sprites` and `namespace` remain available). The launcher claims it exclusively, refreshes the requested ref
 shallowly, prepares the agent, and attaches the native Task in one invocation.
 When no compatible unused workspace is ready, it creates the lane's workspace.
 Each allocation starts a finite background fill toward the config's
@@ -83,18 +91,19 @@ Sprite's `~/.local/bin` after checking it against the SHA-256 the checksum
 file lists, links `ccn`, and checks that a login shell there runs the new
 binary and prints the release tag. `~/.local/bin` leads the PATH the Sprite's Orca
 runtime gives its agents, ahead of the baked `/usr/local/bin`. It then gives
-the Sprite the toolchain cc-context's `ensure-wasm` hook builds its go:embed
-WASM artifacts with, which a Sprite otherwise lacks, so the hook and the
-golangci-lint typecheck after it fail on every cc-context ship: the Rust
-`stable` toolchain with its `wasm32-unknown-unknown` target, through the
-Sprite's `/.sprite/bin/rustup` under `sudo`, since root owns its rustup home
-`/.sprite/languages/rust/rustup` and the ssh session, unlike the agents the
-Sprite's Orca runtime starts, holds no capability to write it, and zig 0.14.0, the version cc-context's CI
+the remote workspace the toolchain cc-context's `ensure-wasm` hook builds its go:embed
+WASM artifacts with, so the hook and the
+golangci-lint typecheck after it do not fail on cc-context ship: the Rust
+`stable` toolchain with its `wasm32-unknown-unknown` target — through `rustup`
+from PATH on `boat` (and other non-Sprite providers), or on `sprites` only
+through `/.sprite/bin/rustup` under `sudo` (since root owns a Sprite's rustup
+home `/.sprite/languages/rust/rustup` and the ssh session holds no capability
+to write it) — and zig 0.14.0, the version cc-context's CI
 pins, checked against its SHA-256 and linked into `~/.local/bin`. Each is
-skipped when present, but a Sprite serves one lane and is destroyed after, so
-every launch downloads both: about 28 seconds for the toolchain and 9 for zig.
+skipped when present, but a single-use workspace serves one lane and is destroyed after, so
+every launch downloads what the image does not preinstall.
 When the checkout's mise config pins sccache, as the monorepo's does for
-cargo's `rustc-wrapper`, it installs that pin with the Sprite's mise from the
+cargo's `rustc-wrapper`, it installs that pin with mise from the
 checkout's `mise.lock`, under `MISE_LOCKED=1` so the lockfile is read and never
 rewritten, links it into `~/.local/bin`, and checks a login shell runs it from
 there, about 2 seconds: a worker's shell never activates mise, so without the
@@ -103,12 +112,16 @@ Before the releases it places each tool `WORKER_TOOLS` names, its words
 `NAME=FILE` naming a file on this Mac, as `~/.local/bin/NAME` with mode 755,
 sent whole over the same ssh session, and checks a login shell runs it from
 there: the long-running plugin's drive launcher passes
-`drive=<its lib/sprite/drive>`, so a Sprite lane types the same `drive` verbs a
+`drive=<its lib/sprite/drive>`, so a remote lane types the same `drive` verbs a
 Mac lane does. It also gives the lane Slack reads. It installs cc-slack's
 newest `linux_amd64` release, at least 0.20.184, checked against its SHA-256.
 An older `--version` re-ran itself without end on a host with no daemon, and
-that took a Sprite down. It runs cc-slack's `supervise` as the Sprite service
-`cc-slack` through cc-remote's `supervise.py`, needing `cc-remote-payload`.
+that took a Sprite down. On `boat` (and other non-Sprite providers), it writes
+`~/.config/systemd/user/cc-slack.service` running `cc-slack supervise` and
+enables it with `systemctl --user enable --now cc-slack.service`. On `sprites`
+only, it runs cc-slack's `supervise` as the Sprite service `cc-slack` through
+`/.sprite/bin/sprite-env services` and cc-remote's `supervise.py`, needing
+`cc-remote-payload`.
 It then logs cc-slack in `--post-only` on the shared bot token and touches
 `~/.local/state/cc-slack/sprite-login`. This Mac reads the token from SSM on
 `core-auto` and sends it as the first line of the script the ssh session's
@@ -309,15 +322,17 @@ first 2 KB and the path of the whole, and the `default` output style overrides
 a repository's own, such as `Concise`, whose reminder rides along on about
 half of a lane's model calls. `CLAUDE_CODE_AUTO_COMPACT_WINDOW=350000`
 compacts a lane at 350,000 tokens, by the owner's Nov 15 words "make the context
-cap 350k". A Sprite Claude lane gets the same `env` as one of
+cap 350k". A remote Claude lane gets the same `env` as one of
 prepare's `--env` flags per variable, and the same `settings` with the
-`deniedTools` as `permissions.deny` in prepare's one `--settings`, which needs
-cc-remote 0.27.41 or later. That one `--settings` also carries
+`deniedTools` and `spriteDeniedTools` as `permissions.deny` in prepare's one `--settings`, which needs
+cc-remote 0.27.41 or later. On `sprites` only, that `--settings` also merges
 `spriteSettings`, whose hooks hold the Sprite active through the Sprites Tasks
-API: each session start, prompt and tool call renews a one-hour `claude-lane`
-task, and each stop leaves it 30 minutes. Without that hold a Sprite pauses
-about 30 seconds after its last open connection closes, and a cold pause ends
-every process on it, the worker mid-tool-call included. Every Sprite lane, Claude or Codex, also gets `spriteEnv` as prepare `--env` flags: `CARGO_BUILD_JOBS=2` and `CARGO_INCREMENTAL=0`, since a 16 GB Sprite with no swap stops answering commands about 25 minutes into a parallel Rust build (cc-remote sets the Go caps itself), and `GOCACHE` and `CARGO_TARGET_DIR` under `/var/tmp/build`, on the 99 GB root, since the 12 GB home volume holds too little to compile the monorepo. Change
+API (`/.sprite/api.sock`): each session start, prompt and tool call renews a
+one-hour `claude-lane` task, and each stop leaves it 30 minutes, because a
+Sprite pauses about 30 seconds after its last open connection closes and a cold
+pause ends every process on it. On `boat`, keep-alive is cc-remote's job — it
+extends the sandbox's wall-clock TTL from `cc-remote orca keep` — so no
+keep-alive hooks are merged. Every remote lane, Claude or Codex, also gets `spriteEnv` as prepare `--env` flags: `CARGO_BUILD_JOBS=2` and `CARGO_INCREMENTAL=0` (on a 16 GB Sprite with no swap, a parallel Rust build otherwise stalls; cc-remote sets the Go caps itself), and `GOCACHE` and `CARGO_TARGET_DIR` under `/var/tmp/build` (keeping caches off a Sprite's 12 GB home volume). Change
 what a lane runs without in `lane.json`, never in a launch command: the
 long-running drive reads that file too for each session it starts. Interactive
 sessions and `claude plugin update` still update the plugin cache. Set
@@ -369,8 +384,8 @@ nonzero, never finished, or exited 0 with no allocation the check below
 extracts into `prepared.json`, or because this launch takes the local route.
 In that last case no task reached any worker, so launching the brief again moves
 the attempt to `<brief-stem>.worker.<n>`, keeping its files, and prepares afresh.
-On the Sprite route it first runs `cc-remote orca stop <lane>`, since cc-remote
-refuses a lane that already claimed a warm Sprite until a stop releases it.
+On the remote route it first runs `cc-remote orca stop <lane> --provider <provider>`, since cc-remote
+refuses a lane that already claimed a warm workspace until a stop releases it.
 A local attempt that never ran `worker-start` is launched again in place, under
 the worktree name its `request.json` kept, so a worktree its earlier create made
 is found rather than cut again under the new Run's name.
@@ -416,14 +431,15 @@ and retains the attempt without retry or cleanup.
 
 Use the selected CLI and config described above when preparation and
 first-task attachment need separate inspection. This explicit
-fresh Sprite agents example returns a plain prepared task. `<lane.json>` is this
+fresh remote agents example returns a plain prepared task (`<provider>` is
+`boat` by default, or `sprites` / `namespace`). `<lane.json>` is this
 plugin's `lib/lane.json`, `"$(dirname "$(readlink -f "$(command -v orca-worker-launch.sh)")")/../lib/lane.json"`,
 whose `env` a Claude lane exports, one `--env` flag per variable, and whose
 `settings` and `deniedTools` it starts on in one `--settings`:
 
 ```sh
 "<selected-cc-remote>" orca prepare "<lane>" --config "<configured-yaml>" \
-  --provider sprites --profile agents --agent claude \
+  --provider "<provider>" --profile agents --agent claude \
   --model claude-opus-5-5 --effort high --ref "<branch-or-tag>" \
   $(jq -r '.env | to_entries[] | "--env=\(.key)=\(.value)"' "<lane.json>") \
   --settings "$(jq -c '.settings + {permissions: {deny: .deniedTools}}' "<lane.json>")" \
@@ -436,8 +452,9 @@ actual `baseCommit`, and exact brief hash and length before attachment. For a
 Codex assignment, preserve its requested agent kind, model, effort, and explicit
 service tier. Keep API credentials in the configured process-only callbacks.
 
-Put the released tools on the Sprite before attaching, from the prepared
-record's `task` object, and require exit zero:
+Put the released tools on the remote workspace before attaching, from the prepared
+record's `task` object, and require exit zero (an optional second `<provider>`
+argument overrides `.provider` from `<task.json>`):
 
 ```sh
 jq .task "<new-prepared.json>" >"<task.json>"
@@ -471,7 +488,7 @@ checkout:
 
 ```sh
 "<selected-cc-remote>" orca prepare "<recorded-workspace>" --existing \
-  --config "<same-config>" --provider sprites --profile agents --agent claude \
+  --config "<same-config>" --provider "<provider>" --profile agents --agent claude \
   --model claude-opus-5-5 --effort high \
   $(jq -r '.env | to_entries[] | "--env=\(.key)=\(.value)"' "<lane.json>") \
   --settings "$(jq -c '.settings + {permissions: {deny: .deniedTools}}' "<lane.json>")" \
@@ -590,12 +607,12 @@ cc-remote records under that workspace name holds that a fresh Sprite would not
 get, or nothing: each worktree with uncommitted changes and how many files, each
 branch or stash with commits on no remote, and an unpushed HEAD, all by name, or
 why the read failed. Each ssh it opens to a Sprite, here and in `--save`,
-`--destroy` and `--done`, gives up after a 30-second connect. A read the Sprite gives no answer to, a
+`--destroy` and `--done`, gives up after a 30-second connect. A read the remote workspace gives no answer to, a
 connect or banner that times out or an exit of 0 that prints nothing, revives it
-and reads once more: `sprite checkpoint create` (`WORKER_SPRITE`, else `sprite` on
-PATH), then `sprite restore` of that new checkpoint, which restarts a Sprite whose
+and reads once more: on `sprites` only, `sprite checkpoint create` (`WORKER_SPRITE`, else `sprite` on
+PATH) followed by `sprite restore` of that new checkpoint (which restarts a Sprite whose
 API reads `running` while its sshd and `sprite exec` hang, with its disk as it
-was. The revive goes to stderr, and a read that fails again keeps the Sprite, except under `--destroy WORKSPACE LANE --unverified`, which destroys it unsaved and says so: the drive passes that only for a superseded attempt's Sprite, never a job's current worker. A branch whose first-parent history begins at a root commit
+was); on `boat` and other providers, `cc-remote resume <workspace>`. The revive goes to stderr, and a read that fails again keeps the Sprite, except under `--destroy WORKSPACE LANE --unverified`, which destroys it unsaved and says so: the drive passes that only for a superseded attempt's Sprite, never a job's current worker. A branch whose first-parent history begins at a root commit
 GitHub's default branch shares no history with, such as the
 `cc-notes-source-live-v2` branch cc-notes pins its own records on, is no lane's
 work: `--held`, `--save`, `--destroy` and `--done` all pass over it. A Sprite with no checkout at its project root, such as a claimed
@@ -721,8 +738,8 @@ right before the close:
 - it printed nothing for three days
 - nobody read or wrote its tty for three days
 
-A settled Sprite worker frees its Sprite through the same `orca-reclaim.py`
-call. The Sprite must be one whose cc-remote task record names the Dispatch's
+A settled remote worker (any cc-remote provider: `boat`, `sprites`, or `namespace`) frees its workspace through the same `orca-reclaim.py`
+call. The workspace must be one whose cc-remote task record names the Dispatch's
 worktree and terminal, and whose workspace record still exists. The reclaimer
 runs `cc-remote destroy` through `WORKER_CC_REMOTE` or `ccRemote`, under
 `CC_REMOTE_CONFIG` or `ccRemoteConfig`, which also removes its Orca environment.
