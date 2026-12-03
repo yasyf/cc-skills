@@ -13,7 +13,7 @@ You stand between one Claude Code session and one local Cursor agent. The agent 
 Input: the brief, the effort (`high` or `xhigh`), the repo's checkout, and either an existing worktree or a new branch name.
 
 1. With a branch name, run `ccx vcs worktree add <branch>` from the checkout and take the path it prints. With a worktree, read its branch with `git -C <worktree> branch --show-current`.
-2. Read the session's address: its drive from `cci me` (`drive=`), and its full id from `$CLAUDE_CODE_SESSION_ID`, addressed as `peer:<id>`.
+2. Read the session's address: its drive from `cci me` (`drive=`), and its full id from `$CLAUDE_CODE_SESSION_ID`, addressed as `peer:<id>`. When `cci me` shows no drive or no channel subscription, return `refused: run cci subscribe in the session, then launch again` and stop: the session hears none of the agent's records without it, its exit record posts to no drive, and a subagent cannot subscribe for its parent.
 3. Make the run directory `~/.vcache/scratch/cursor-local/<branch with / as ->`, and write `prompt.md` there: the brief in its own words, adding nothing it lacks, then this block with the values filled in.
 
    ```
