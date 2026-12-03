@@ -25,6 +25,7 @@ SLACK_ASSET = f"cc-slack_{SLACK}_linux_amd64.tar.gz"
 SLACK_SHA = "e" * 64
 EMAIL = "lane@example.com"
 SPRITE_SETTINGS = json.dumps({**json.loads(LANE_SETTINGS), **SPRITE_HOOKS, "permissions": {"deny": LANE_DENIED_TOOLS.split(",") + SPRITE_DENIED_TOOLS}}, separators=(",", ":"))
+BOAT_SETTINGS = json.dumps({**json.loads(LANE_SETTINGS), "permissions": {"deny": LANE_DENIED_TOOLS.split(",") + SPRITE_DENIED_TOOLS}}, separators=(",", ":"))
 WORKSPACE = "pool-spare"
 SESSION = "5d576546-4c87-4a78-94b4-945eb9e49c86"
 REPO = "repo-local"
@@ -273,15 +274,16 @@ class Launch:
     def cc_remote(self) -> set[tuple[str, str]]:
         return {(record["real"], record["env"]["CC_REMOTE_CONFIG"]) for record in self.records() if record["argv"][0] == "cc-remote"}
 
-    def prepare(self, *extra: str, model: str = "claude-opus-5-5", kind: str = "claude", effort: str = "xhigh", lane: str = LANE, continued: str | None = None, settings: str = SPRITE_SETTINGS) -> list[str]:
+    def prepare(self, *extra: str, model: str = "claude-opus-5-5", kind: str = "claude", effort: str = "xhigh", lane: str = LANE, continued: str | None = None, settings: str | None = None, provider: str = "sprites") -> list[str]:
         opening = [continued, "--existing"] if continued else [lane, "--warm"]
-        lane_env = [*(word for pair in LANE_ENV.split() for word in ("--env", pair)), "--settings", settings] if kind == "claude" else []
+        resolved_settings = settings if settings is not None else (SPRITE_SETTINGS if provider == "sprites" else BOAT_SETTINGS)
+        lane_env = [*(word for pair in LANE_ENV.split() for word in ("--env", pair)), "--settings", resolved_settings] if kind == "claude" else []
         lane_env += [word for pair in SPRITE_ENV for word in ("--env", pair)]
         cut = extra.index("--env") if "--env" in extra else len(extra)
         servers = ["--mcp-config", SPRITE_MCP] if kind == "claude" else []
-        return ["cc-remote", "orca", "prepare", *opening, "--provider", "sprites", "--profile", "agents", "--agent", kind, "--model", model, "--effort", effort, "--brief-file", str(self.brief), *lane_env, *extra[:cut], *servers, *extra[cut:]]
+        return ["cc-remote", "orca", "prepare", *opening, "--provider", provider, "--profile", "agents", "--agent", kind, "--model", model, "--effort", effort, "--brief-file", str(self.brief), *lane_env, *extra[:cut], *servers, *extra[cut:]]
 
-    def tools(self, placed: str = "0") -> list[list[str]]:
+    def tools(self, placed: str = "0", root: str = ROOT) -> list[list[str]]:
         read = [call for bin, repo, tag, _, _, sums, _ in RELEASES for call in ([bin, "--version"], ["curl", "-fsSL", "--retry", "3", download(repo, tag, sums)])]
         read += [
             ["curl", "-fsSLI", "--retry", "3", "-o", "/dev/null", "-w", "%{url_effective}", "https://github.com/yasyf/cc-slack/releases/latest"],
@@ -290,7 +292,7 @@ class Launch:
             ["aws", "ssm", "get-parameter", "--profile", "core-auto", "--region", "us-west-2", "--name", "/ci/slack-agent/bot-token", "--with-decryption", "--query", "Parameter.Value", "--output", "text"],
         ]
         words = " ".join(f"{bin} {tag} {download(repo, tag, f'{bin}_linux_amd64')} {sha} {alias or "''"}" for bin, repo, tag, sha, alias, *_ in RELEASES)
-        return [*read, ["ssh", "-F", PREPARED["forward"]["config"], "-o", "BatchMode=yes", "-o", "ConnectTimeout=30", WORKSPACE, f"bash -s -- {ROOT} {placed} {SLACK} {SLACK_RELEASE}/{SLACK_ASSET} {SLACK_SHA} {EMAIL} {words}"]]
+        return [*read, ["ssh", "-F", PREPARED["forward"]["config"], "-o", "BatchMode=yes", "-o", "ConnectTimeout=30", WORKSPACE, f"bash -s -- {root} {placed} {SLACK} {SLACK_RELEASE}/{SLACK_ASSET} {SLACK_SHA} {EMAIL} {words}"]]
 
     def copy(self) -> list[str]:
         return ["ssh", "-F", PREPARED["forward"]["config"], "-o", "BatchMode=yes", "-o", "ConnectTimeout=30", WORKSPACE, f"cat >{PREPARED['brief']['path']}"]
@@ -1269,6 +1271,65 @@ class SpriteTest(LaunchTest):
                 line = UNREADY.format(run=RUN, terminal=TERMINAL, worktree=ROOT, attempt=launch.attempt)
                 self.assert_failed(launch, launch.run(), line, [VERSION, CURRENT, launch.prepare(), *launch.tools(), launch.start()])
                 self.assertEqual(launch.kept(), SPRITE_KEPT)
+
+    def test_boat_provider_from_config_launches_without_sprite_hooks_and_passes_provider_to_tools(self):
+        boat_root = "/home/user/repo"
+        prepared = {
+            **PREPARED,
+            "provider": "boat",
+            "projectRoot": boat_root,
+            "worktreeId": f"repo-1::{boat_root}",
+            "brief": {**PREPARED["brief"], "path": f"/home/user/.cc-remote/orca/tasks/{WORKSPACE}/brief.md"},
+        }
+        self.assertNotIn("hooks", json.loads(BOAT_SETTINGS))
+        for config_text in (
+            "provider: boat\n",
+            'providers:\n  sprites:\n    provider: sprites\nprovider: "boat" # default\n',
+            "provider: 'boat'\n",
+        ):
+            with self.subTest(config_text=config_text):
+                launch = self.fresh()
+                launch.config.write_text(config_text)
+                launch.sprite(prepared=prepared)
+                result = launch.run()
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(launch.calls(), [VERSION, CURRENT, launch.prepare(provider="boat"), *launch.tools(root=boat_root), launch.start(prepared=prepared)])
+                ssh_record = next(record for record in launch.records() if record["argv"][0] == "ssh")
+                self.assertIn("provider=boat\n", ssh_record["stdin"])
+                self.assertIn("systemctl --user enable --now cc-slack.service", ssh_record["stdin"])
+                self.assertIn("rustup=(rustup)", ssh_record["stdin"])
+
+    def test_orca_json_provider_overrides_cc_remote_config_and_reaches_stop_and_prepare(self):
+        boat_prepared = {**PREPARED, "provider": "boat"}
+        self.launch.config.write_text("provider: sprites\n")
+        (self.launch.checkout / ".orca.json").write_text(json.dumps({"provider": "boat"}))
+        self.launch.sprite(prepared=boat_prepared)
+        self.launch.reply("cc-remote orca prepare", {"rc": 1, "out": ""})
+        first = self.launch.run(cwd=self.launch.checkout)
+        self.assertEqual(first.returncode, 1)
+        self.launch.sprite(prepared=boat_prepared)
+        second = self.launch.run(cwd=self.launch.checkout)
+        self.assertEqual(second.returncode, 0, second.stderr)
+        boat_stop = ["cc-remote", "orca", "stop", LANE, "--provider", "boat", "--profile", "agents"]
+        self.assertEqual(
+            self.launch.calls(),
+            [VERSION, CURRENT, self.launch.prepare(provider="boat"), VERSION, CURRENT, boat_stop, self.launch.prepare(provider="boat"), *self.launch.tools(), self.launch.start(prepared=boat_prepared)],
+        )
+
+    def test_missing_provider_refuses_before_any_call(self):
+        self.launch.config.write_text("repository: org/repo\n")
+        self.launch.sprite()
+        self.assert_refused(self.launch, self.launch.run(), f"set provider in .orca.json, or provider: in {self.launch.config}; nothing was prepared", [])
+
+    def test_boat_provider_refuses_a_sprites_task_and_destroys_it(self):
+        self.launch.config.write_text("provider: boat\n")
+        self.launch.sprite(prepared=PREPARED)
+        self.assert_failed(
+            self.launch,
+            self.launch.run(),
+            f"{self.launch.attempt}/allocation.json holds a task other than the allocated Sprite agents workspace, so nothing was attached, and its Sprite {WORKSPACE} is destroyed",
+            [VERSION, CURRENT, self.launch.prepare(provider="boat"), DESTROY],
+        )
 
 
 class LocalTest(LaunchTest):

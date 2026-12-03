@@ -162,7 +162,7 @@
       "command": "sh",
       "args": [
         "-c",
-        "for _ in $(seq 100); do [ -e /home/sprite/.local/state/cc-slack/sprite-login ] && break; sleep 1; done; exec /home/sprite/.local/bin/cc-slack channel"
+        "for _ in $(seq 100); do [ -e \"$HOME/.local/state/cc-slack/sprite-login\" ] && break; sleep 1; done; exec \"$HOME/.local/bin/cc-slack\" channel"
       ]
     }
   }

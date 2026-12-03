@@ -100,6 +100,21 @@ if [ "$route" = sprite ]; then
   [[ $config == /* ]] || config=$PWD/$config
   export CC_REMOTE_CONFIG=$config
   config_sha=$(shasum -a 256 "$config" | cut -d' ' -f1)
+  provider=$(repo_value provider)
+  if [ -z "$provider" ]; then
+    provider=$(awk '
+      /^provider:[[:space:]]*/ {
+        v = substr($0, index($0, ":") + 1)
+        sub(/[[:space:]]*#.*/, "", v)
+        gsub(/^[[:space:]]+|[[:space:]]+$/, "", v)
+        if ((v ~ /^".*"$/) || (v ~ /^'\''.*'\''$/)) v = substr(v, 2, length(v) - 2)
+        print v
+        exit
+      }
+    ' "$config")
+  fi
+  [ -n "$provider" ] ||
+    die "set provider in .orca.json, or provider: in $config; nothing was prepared"
   payload=$(dirname "$(readlink -f "$config")")/agents-payload.json
   if [ -e "$payload" ]; then
     pin=$(jq -er '.bootstrapHelper.version' "$payload") ||
@@ -196,7 +211,7 @@ halt() {
 if [ -d "$attempt" ] && [ ! -L "$attempt" ] && { [ "$route" = sprite ] || [ -e "$attempt/prepare.err" ]; }; then
   if [ ! -e "$attempt/worker-start.status" ] && [ ! -e "$attempt/prepared.json" ]; then
     if [ "$route" = sprite ]; then
-      stopped=$("$cc_remote" orca stop "$lane" --provider sprites --profile agents 2>&1 >/dev/null) ||
+      stopped=$("$cc_remote" orca stop "$lane" --provider "$provider" --profile agents 2>&1 >/dev/null) ||
         die "cc-remote orca stop $lane failed: ${stopped##*$'\n'}, so the Sprite the earlier prepare claimed still holds the lane; $attempt keeps that attempt, and nothing was prepared"
     fi
     read -r failed 2>/dev/null <"$attempt/prepare.status" || failed=
@@ -246,7 +261,7 @@ elif [ "$route" = sprite ] && spent; then
   why="whose worker-start ${failed:+exited $failed and }left no ready receipt"
   if [ "${continued:-$held}" != "$held" ]; then
     retire "$why, while this launch continues on Sprite $continued, and $(discard "$held")"
-  elif [ -z "$continued" ] && [ "$(cat "$attempt/config.sha256" 2>/dev/null)" != "$config_sha" ]; then
+  elif [ -z "$continued" ] && { [ "$(cat "$attempt/config.sha256" 2>/dev/null)" != "$config_sha" ] || [ "$(jq -r '.provider // empty' "$attempt/prepared.json")" != "$provider" ]; }; then
     retire "$why, on Sprite $held, which was not prepared from the cc-remote config at $CC_REMOTE_CONFIG, and $(discard "$held")"
   elif ! halted=$(halt); then
     retire "$why, and $halted, so $(discard "$held")"
@@ -342,10 +357,10 @@ start_worker() {
 if [ "$route" = sprite ]; then
   opening=("$lane" --warm)
   [ -z "$continued" ] || opening=("$continued" --existing)
-  prepare=(orca prepare "${opening[@]}" --provider sprites --profile agents --agent "$kind" --model "$model_id" --effort "$effort" --brief-file "$brief")
+  prepare=(orca prepare "${opening[@]}" --provider "$provider" --profile agents --agent "$kind" --model "$model_id" --effort "$effort" --brief-file "$brief")
   if [ "$kind" = claude ]; then
     for pair in "${lane_pairs[@]}"; do prepare+=(--env "$pair"); done
-    prepare+=(--settings "$(jq -c --argjson lane "${CLAUDE_LANE_SETTINGS:-{\}}" '.settings + .spriteSettings + $lane + {permissions: {deny: (.deniedTools + .spriteDeniedTools)}}' "$lane_spec")")
+    prepare+=(--settings "$(jq -c --arg provider "$provider" --argjson lane "${CLAUDE_LANE_SETTINGS:-{\}}" '.settings + (if $provider == "sprites" then .spriteSettings else {} end) + $lane + {permissions: {deny: (.deniedTools + .spriteDeniedTools)}}' "$lane_spec")")
   fi
   for pair in "${sprite_pairs[@]}"; do prepare+=(--env "$pair"); done
   [ -z "$ref" ] || prepare+=(--ref "$ref")
@@ -371,7 +386,7 @@ if [ "$route" = sprite ]; then
   [ -n "$reused" ] || { echo "$status" >"$attempt/prepare.status" && echo "$config_sha" >"$attempt/config.sha256"; }
   [ "$status" -eq 0 ] || die "cc-remote orca prepare exited $status; $attempt keeps its output, nothing was attached, and launching this brief again prepares afresh"
 
-  verdict=$(jq -rs --arg lane "$lane" --arg ref "$ref" --arg continued "$continued" --arg kind "$kind" --arg model "$model_id" --arg effort "$effort" --arg tier "$tier" \
+  verdict=$(jq -rs --arg lane "$lane" --arg provider "$provider" --arg ref "$ref" --arg continued "$continued" --arg kind "$kind" --arg model "$model_id" --arg effort "$effort" --arg tier "$tier" \
     --arg sha "$sha" --argjson bytes "$bytes" '
     if length != 1 or (.[0] | type) != "object" then "not one JSON object"
     else .[0]
@@ -379,7 +394,7 @@ if [ "$route" = sprite ]; then
         elif (.workspace | type) != "string" or (.workspace | test("\\A[a-z0-9][a-z0-9-]{0,54}\\z") | not) then "an invalid allocated workspace"
         elif (.allocation | IN("warm", "created", "existing") | not) or (.allocation == "created" and .workspace != $lane) or (.allocation == "warm" and .workspace == $lane) or (.allocation == "existing" and $continued == "") or ($continued != "" and .workspace != $continued) then "an allocation kind inconsistent with its workspace"
         elif .allocation != "existing" and ((.ref | type) != "string" or .ref == "" or ($ref != "" and .ref != $ref)) then "a ref other than the requested branch or tag"
-        elif (.task | type) != "object" or .task.workspace != .workspace or .task.provider != "sprites" or .task.profile != "agents" then "a task other than the allocated Sprite agents workspace"
+        elif (.task | type) != "object" or .task.workspace != .workspace or .task.provider != $provider or .task.profile != "agents" then "a task other than the allocated Sprite agents workspace"
         elif .task.prepared != true then "prepared is not true"
         elif (.task.managedServer | type) != "string" or .task.managedServer == "" then "an Orca runtime serving on Electron, not its managed server"
         elif .head != .task.baseCommit then "an allocation HEAD inconsistent with its task"
@@ -399,7 +414,7 @@ if [ "$route" = sprite ]; then
   [ -z "$expect" ] || [ "$base" = "$expect" ] ||
     die "the Sprite checked out $base, not WORKER_EXPECT_BASE $expect, so nothing was attached, $(discard "$(jq -r .workspace "$attempt/allocation.json")"), and nothing is prepared again"
   status=0
-  "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/orca-sprite-tools.sh" "$attempt/prepared.json" >"$attempt/tools.out" 2>"$attempt/tools.err" || status=$?
+  "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/orca-sprite-tools.sh" "$attempt/prepared.json" "$provider" >"$attempt/tools.out" 2>"$attempt/tools.err" || status=$?
   if [ "$status" -eq "$sprite_unfit" ]; then
     held=$(jq -r .workspace "$attempt/prepared.json")
     retire "whose Sprite $held refused the tools a worker needs: $(tail -n 1 "$attempt/tools.err"), and $(discard "$held")" "launching this brief again prepares a fresh Sprite${continued:+ once WORKER_WORKSPACE is unset}"

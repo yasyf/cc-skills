@@ -1126,7 +1126,7 @@ class SpriteTest(unittest.TestCase):
         self.assertEqual((cc_remote.destroyed, orca.calls), ([], []))
         self.assertIn("would destroy pool-abc dispatch ctx_s", out)
 
-    def test_a_task_record_names_a_sprite_only_for_a_sprites_provider_and_a_workspace_still_recorded(self):
+    def test_a_task_record_names_a_workspace_for_any_provider_still_recorded(self):
         with tempfile.TemporaryDirectory() as root:
             state = Path(root)
             (state / "orca").mkdir()
@@ -1140,13 +1140,58 @@ class SpriteTest(unittest.TestCase):
 
             task("live")
             (state / "workspaces" / "live.json").write_text("{}")
+            task("boat", provider="boat", projectRoot="/home/user/repo", worktreeId="repo_boat::/home/user/repo")
+            (state / "workspaces" / "boat.json").write_text(json.dumps({"provider": "boat"}))
             task("destroyed")
             task("namespace", provider="namespace")
             (state / "workspaces" / "namespace.json").write_text("{}")
+            task("providerless", provider="")
+            (state / "workspaces" / "providerless.json").write_text("{}")
             (state / "orca" / "live.json.lock").write_text("")
             cc_remote = orca_gc.CcRemote(state)
-            found = {name: cc_remote.sprite(name) for name in ("live", "destroyed", "namespace", "unrecorded")}
-        self.assertEqual(found, {"live": orca_gc.Sprite("live", "live", "/s/ssh/live.ssh", "/home/sprite/repo", "env_live"), "destroyed": None, "namespace": None, "unrecorded": None})
+            found = {name: cc_remote.sprite(name) for name in ("live", "boat", "destroyed", "namespace", "providerless", "unrecorded")}
+        self.assertEqual(
+            found,
+            {
+                "live": orca_gc.Sprite("live", "live", "/s/ssh/live.ssh", "/home/sprite/repo", "env_live", "sprites"),
+                "boat": orca_gc.Sprite("boat", "boat", "/s/ssh/boat.ssh", "/home/user/repo", "env_boat", "boat"),
+                "destroyed": None,
+                "namespace": orca_gc.Sprite("namespace", "namespace", "/s/ssh/namespace.ssh", "/home/sprite/repo", "env_namespace", "namespace"),
+                "providerless": None,
+                "unrecorded": None,
+            },
+        )
+
+    def test_a_pass_reclaims_a_settled_boat_worker(self):
+        with tempfile.TemporaryDirectory() as root:
+            state = Path(root)
+            (state / "orca").mkdir()
+            (state / "workspaces").mkdir()
+            boat_root = "/home/user/repo"
+            boat_wt = f"repo_boat::{boat_root}"
+            record = {
+                "schemaVersion": 1,
+                "workspace": "boat-abc",
+                "provider": "boat",
+                "projectRoot": boat_root,
+                "environmentId": "boat-abc",
+                "worktreeId": boat_wt,
+                "terminal": "term_boat",
+                "forward": {"host": "boat-abc", "config": "/s/ssh/boat-abc.ssh"},
+            }
+            (state / "orca" / "boat-abc.json").write_text(json.dumps(record))
+            (state / "workspaces" / "boat-abc.json").write_text(json.dumps({"provider": "boat"}))
+            row = {
+                "dispatchId": "ctx_b",
+                "dispatchStatus": "completed",
+                "terminalState": "retained",
+                "agentTerminalHandle": "term_boat",
+                "resource": None,
+                "projection": {"host": {"kind": "remote", "id": "boat-abc"}, "workspace": {"id": boat_wt}},
+            }
+            cc_remote = StateCcRemote(state)
+            tally, _ = run_gc(FakeOrca([row]), FakeGit({}), cc_remote=cc_remote)
+        self.assertEqual((tally, cc_remote.destroyed), ({"destroyed": 1}, ["boat-abc"]))
 
     def test_a_pass_reads_only_the_task_record_of_each_finished_sprite_worker_however_many_cc_remote_keeps(self):
         one = ({"destroyed": 1}, [SPRITE.workspace], [f"orca/{SPRITE.workspace}.json"])
@@ -1855,6 +1900,48 @@ class OrcaArgvTest(unittest.TestCase):
         self.assertEqual(found.head, "a" * 40)
         self.assertEqual([command for command in argv if command[0] == "sprite"], [["sprite", "checkpoint", "create", "-o", "acme-org", "-s", "pool-abc"], ["sprite", "restore", "-o", "acme-org", "-s", "pool-abc", "v14"]])
         self.assertEqual([command[0] for command in argv[:5]], ["ssh", orca_gc.CC_REMOTE, "sprite", "sprite", "ssh"])
+
+    def test_a_boat_workspace_whose_ssh_gives_no_answer_is_revived_with_cc_remote_wake_and_read_again(self):
+        original = orca_gc.subprocess.run
+        self.addCleanup(setattr, orca_gc.subprocess, "run", original)
+        orca_gc.github_trunk.cache_clear()
+        argv: list[list[str]] = []
+        answers = iter([(255, "", "Connection timed out during banner exchange\n"), (0, "https://github.com/acme/repo\n\n\n# branch.oid " + "a" * 40 + "\n# branch.head dev\n", "")])
+
+        def fake(command, **_):
+            argv.append(command)
+            if command[0] == "ssh":
+                return orca_gc.subprocess.CompletedProcess(command, *next(answers))
+            if command[0] == orca_gc.CC_REMOTE and command[1] == "step":
+                raise orca_gc.subprocess.TimeoutExpired(command, orca_gc.STEP_S)
+            if command[0] == orca_gc.CC_REMOTE and command[1] == "resume":
+                return orca_gc.subprocess.CompletedProcess(command, 0, "", "")
+            return orca_gc.subprocess.CompletedProcess(command, 0, '{"default_branch": "dev", "status": "behind"}', "")
+
+        with tempfile.TemporaryDirectory() as home:
+            config = Path(home) / "boat-abc.ssh"
+            config.write_text("Host boat-abc\n")
+            orca_gc.subprocess.run = fake
+            found = orca_gc.CcRemote(Path("/nonexistent")).checkout(orca_gc.Sprite("boat-abc", "boat-abc", str(config), "/home/user/repo", "env_boat", "boat"))
+        self.assertEqual(found.head, "a" * 40)
+        self.assertEqual([command for command in argv if command[0] == "sprite"], [])
+        self.assertEqual(argv[2], [orca_gc.CC_REMOTE, "resume", "boat-abc"])
+        self.assertEqual([command[0] for command in argv[:4]], ["ssh", orca_gc.CC_REMOTE, orca_gc.CC_REMOTE, "ssh"])
+
+    def test_a_boat_workspace_revive_reports_cc_remote_wake_failure(self):
+        original = orca_gc.subprocess.run
+        self.addCleanup(setattr, orca_gc.subprocess, "run", original)
+
+        def fake(command, **_):
+            if command[0] == "ssh":
+                return orca_gc.subprocess.CompletedProcess(command, 0, "", "")
+            if command[0] == orca_gc.CC_REMOTE and command[1] == "resume":
+                return orca_gc.subprocess.CompletedProcess(command, 1, "", "sandbox expired\n")
+            raise AssertionError(f"unexpected command: {command}")
+
+        orca_gc.subprocess.run = fake
+        found = orca_gc.CcRemote(Path("/nonexistent")).checkout(orca_gc.Sprite("boat-abc", "boat-abc", "/s/ssh/boat-abc.ssh", "/home/user/repo", "env_boat", "boat"))
+        self.assertEqual(found, "ssh to boat-abc could not read /home/user/repo: it printed nothing, and reviving it failed: cc-remote resume: sandbox expired")
 
     def test_an_ssh_read_that_exits_0_printing_nothing_is_no_read(self):
         original = orca_gc.subprocess.run
