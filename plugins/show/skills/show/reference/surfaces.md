@@ -19,6 +19,18 @@ in; this file is how to execute it well.
 A page is right when the human reads and reacts in chat. The moment they must
 act per item, move up to a board.
 
+## Cursor Canvas (`WriteCanvas`)
+
+Cursor's equivalent of the Static Artifact page for Cursor IDE and Cloud Agents:
+
+1. Read the `canvas` skill before authoring a `.canvas.tsx` module — it sets the
+   visual kit, layout helpers (`computeDAGLayout`), and bundling rules.
+2. Call `WriteCanvas` with `title` for a new canvas or `canvas_id` to update an
+   existing one in place, and link the returned URL in chat.
+3. Reserve Canvas for durable, read-only deliverables the human revisits or
+   shares — reports, comparisons, walkthroughs, and data visualizations. When
+   the human must approve, reject, or pick per item, step up to `cc-present`.
+
 ## cc-present live board
 
 Owned end to end by the `cc-present:present` skill — trigger it and follow its
@@ -35,13 +47,20 @@ matters at dispatch time:
   tab. Do not park waiting for clicks; keep working and react to events.
 - The board clamps long prose and rewards short option labels, one-line hints,
   and card summaries — the density rules live in the present skill.
+- In Cursor IDE, the `cc-present` MCP App renders the same typed blocks inline
+  in chat. On Cursor Cloud Agents, the `cc-present` daemon mirrors the board to
+  Slack and routes clicks back through the steer API. When neither is
+  configured, render the content in `WriteCanvas` and collect choices with
+  `AskQuestion`.
 
-## AskUserQuestion
+## AskUserQuestion / AskQuestion
 
+- Use `AskUserQuestion` in Claude Code and `AskQuestion` in Cursor.
 - One call, up to four questions, each with 2–4 concrete options; batch related
   decisions instead of serializing them across turns.
 - Recommend by putting the favored option first and suffixing "(Recommended)".
-- Use option previews when the choices are visual (mockups, code variants).
+- Use option previews when the choices are visual (mockups, code variants) in
+  Claude Code.
 - Right for one decision the work is blocked on. Wrong for per-item review of a
   list — that's a board — and wrong for anything the user already decided.
 

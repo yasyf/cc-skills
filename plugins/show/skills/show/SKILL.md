@@ -1,6 +1,6 @@
 ---
 name: show
-description: Choose the right surface before delivering anything to the human — plain prose, AskUserQuestion, a static Artifact page, or a live cc-present board — and present instead of dumping walls of text. Use when about to deliver findings, a review, a report, a comparison, a plan, or a set of options; when the user says "show me", "present this", or "which one"; or at any moment the response is about to exceed a screen of structured text.
+description: Choose the right surface before delivering anything to the human — plain prose, `AskUserQuestion` or `AskQuestion`, a static Artifact page or Cursor Canvas (`WriteCanvas`), or a live cc-present board — and present instead of dumping walls of text. Use when about to deliver findings, a review, a report, a comparison, a plan, or a set of options; when the user says "show me", "present this", or "which one"; or at any moment the response is about to exceed a screen of structured text.
 ---
 
 # Show: pick the surface before you deliver
@@ -17,9 +17,9 @@ Classify the deliverable first; the surface follows.
 | Deliverable | Surface | How |
 |---|---|---|
 | Direct answer, linear reasoning, fits in about a screen | Chat prose | Write it and stop. No surface beats a good paragraph. |
-| One decision, 2–4 discrete options, nothing to inspect | AskUserQuestion | Concrete picks, related questions batched into one call. Use option previews when the choices are visual. |
-| Read-only: a report, comparison, walkthrough, architecture overview, or data visualization | Static Artifact page | Load the `artifact-design` skill FIRST (bundled with Claude Code — it calibrates the visual treatment), then write the HTML and publish with the Artifact tool. Keep the title and favicon stable across redeploys. For charts, also load `dataviz`. |
-| Per-item human verdicts: approve N items, pick between drafts, give structured feedback, gate a sign-off | cc-present live board | Defer wholly to the `cc-present:present` skill: compose typed JSON blocks (never hand-written HTML), serve the board, and keep working while clicks stream back into the session as events. |
+| One decision, 2–4 discrete options, nothing to inspect | `AskUserQuestion` / `AskQuestion` | Concrete picks, related questions batched into one call. Use `AskUserQuestion` in Claude Code (with option previews for visual picks) and `AskQuestion` in Cursor. |
+| Read-only: a report, comparison, walkthrough, architecture overview, or data visualization | Static Artifact page / Cursor Canvas (`WriteCanvas`) | In Claude Code, load `artifact-design` FIRST (bundled — it calibrates visual treatment), write HTML, and publish with the Artifact tool (plus `dataviz` for charts). In Cursor IDE and Cloud Agents, read the `canvas` skill and publish a self-contained React app with `WriteCanvas`. |
+| Per-item human verdicts: approve N items, pick between drafts, give structured feedback, gate a sign-off | cc-present live board | Defer wholly to `cc-present:present`: compose typed JSON blocks (never hand-written HTML). In Claude Code, serve on localhost with channel events; in Cursor IDE, render in the `cc-present` MCP App inline in chat; on Cursor Cloud Agents, run the `cc-present` daemon with its Slack mirror and steer API. |
 
 ## Tie-breakers
 
@@ -44,7 +44,15 @@ claude plugin marketplace add yasyf/cc-present
 claude plugin install cc-present@cc-present
 ```
 
-(Settings-file equivalent: `extraKnownMarketplaces: {"cc-present": {"source": {"source": "github", "repo": "yasyf/cc-present"}, "autoUpdate": true}}` plus `enabledPlugins: {"cc-present@cc-present": true}`.) If it cannot be installed, degrade deliberately: an Artifact page carries the content and AskUserQuestion collects the verdicts.
+(Settings-file equivalent: `extraKnownMarketplaces: {"cc-present": {"source": {"source": "github", "repo": "yasyf/cc-present"}, "autoUpdate": true}}` plus `enabledPlugins: {"cc-present@cc-present": true}`.) If it cannot be installed, degrade deliberately: an Artifact page (or Cursor Canvas) carries the content and `AskUserQuestion` or `AskQuestion` collects the verdicts.
+
+## Cursor (IDE, Cloud Agents, cursor-agent)
+
+In Cursor IDE, use `WriteCanvas` for read-only reports, comparisons, architecture overviews, and data visualizations; `AskQuestion` for one-shot 2–4 option choices; and the `cc-present` MCP App inline in chat for per-item interactive verdicts.
+
+On Cursor Cloud Agents, use `WriteCanvas` for standalone read-only reports and visualizations, `AskQuestion` for blocking decisions, and the `cc-present` daemon with its Slack mirror and steer API for per-item verdicts. When `cc-present` is unavailable, publish the content in `WriteCanvas` and collect decisions with `AskQuestion`.
+
+In `cursor-agent` CLI there is no inline Canvas pane. Stay in concise prose and `AskQuestion`, or share a local `cc-present` URL when the daemon is running.
 
 Per-surface mechanics live in [reference/surfaces.md](reference/surfaces.md).
 

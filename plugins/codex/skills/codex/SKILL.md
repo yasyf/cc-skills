@@ -475,6 +475,12 @@ Model limits to design around:
    `gpt-image-1.5 --background transparent` for native transparency. Run it
    directly; no codex session needed.
 
+## Cursor (IDE, Cloud Agents, cursor-agent)
+
+When installed through `.cursor-plugin/`, the bundled binary resolves at `"${CURSOR_PLUGIN_ROOT}/bin/codex-ask"` — the same executable as `"${CLAUDE_SKILL_DIR}/../../bin/codex-ask"`.
+
+Cursor's `Task` tool also accepts explicit non-Claude model slugs, such as `gpt-5.6-sol-xhigh` or `gemini-4-neon-xhigh`. Reach for a native cross-model `Task` subagent for single-pass second opinions, code/diff reviews, or security verification when `codex` CLI or ChatGPT OAuth auth is unavailable — common on Cloud Agent VMs — or when disk-backed run tracking is unnecessary. Keep `codex-ask` when you need disk-recorded multi-lane fan-outs (`--mint-run`, `--collect`, `--ps`), strict JSON output schemas (`--schema`), or hosted `$imagegen`.
+
 ## Common Issues
 
 **No output**: read the tail of the `LOG_FILE:` JSONL — the failing event is

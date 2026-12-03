@@ -1,0 +1,11 @@
+{
+  "name": "show",
+  "version": "0.2.3",
+  "description": "Choose the right surface before delivering anything to the human — prose, AskUserQuestion/AskQuestion, a static Artifact page or Cursor Canvas (WriteCanvas), or a live cc-present board.",
+  "author": {
+    "name": "Yasyf Mohamedali"
+  },
+  "repository": "https://github.com/yasyf/cc-skills",
+  "license": "MIT",
+  "skills": "./skills/"
+}

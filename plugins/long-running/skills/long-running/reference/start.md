@@ -111,3 +111,13 @@ When the coordinator's Claude Code process has exited, the drive's watch sends t
 6. The top coordinator runs `drive dashboard`, which starts the drive's dashboard under its launch agent, finds it running there, or replaces one no agent keeps or one serving other addresses. The agent starts it again 10 seconds after it exits. Its first link is for his phone or laptop: HTTPS on this machine's full tailnet name when the tailnet issues certificates, else HTTP on its bare MagicDNS label; loopback follows. It listens on loopback and this machine's own tailnet addresses, not on a wildcard address, the LAN or Funnel.
 
 A drive saved by the earlier one-session driver reads as that session coordinating; [migration.md](migration.md#from-one-driver-to-two-sessions) moves it to two.
+
+## Cursor Cloud Agents (Cursor Projects)
+
+On Cursor Cloud Agents, long-running multi-agent work runs inside Cursor Projects instead of local Orca terminals, tmux sessions, or `cci` daemons.
+
+Workers report milestones, blockers, and final results to the parent coordinator through `SendToAgent(agent_id: "parent", message: ...)`, replacing `cci` records and `SendMessage`. Only the last message of a completed turn carries the result back to the coordinator.
+
+Read the Project's tracker with `ListTrackedTasks`, which is read-only for workers while the coordinator owns status transitions, replacing local order tables when a Cursor Project orchestrates the work. Store user-facing deliverables under `/cursor/stores/self/docs/` and working notes or audits under `/cursor/stores/self/internal/` instead of local scratch directories.
+
+Subscribe to external events through `cursor-subscriptions` (`subscribe_github_pr`, `subscribe_github_ci`, `subscribe_slack_thread`, `subscribe_slack_channel`, `subscribe_linear_issue`, `subscribe_timer`) instead of local watch launch agents or `Monitor` loops. Open and update pull requests with `ManagePullRequest`, and render point-in-time status views with `WriteCanvas` when a local tailnet dashboard is unreachable.

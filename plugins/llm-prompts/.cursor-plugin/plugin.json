@@ -1,0 +1,11 @@
+{
+  "name": "llm-prompts",
+  "version": "0.1.2",
+  "description": "Guidance for writing effective LLM prompts and agent instructions, with current per-provider model notes.",
+  "author": {
+    "name": "Yasyf Mohamedali"
+  },
+  "repository": "https://github.com/yasyf/cc-skills",
+  "license": "MIT",
+  "skills": "./skills/"
+}

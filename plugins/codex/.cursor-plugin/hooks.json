@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "command": "\"${CURSOR_PLUGIN_ROOT}/bin/codex-ask\" --version >/dev/null 2>&1 || true"
+      },
+      {
+        "command": "\"${CURSOR_PLUGIN_ROOT}/bin/codex-ask\" --sweep >/dev/null 2>&1 || true"
+      }
+    ]
+  }
+}

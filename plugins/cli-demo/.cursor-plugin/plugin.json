@@ -1,0 +1,13 @@
+{
+  "name": "cli-demo",
+  "version": "0.1.3",
+  "description": "Generate animated SVG terminal demos of a CLI with evp — write a .tape, render it (native on Linux x86_64, Docker elsewhere), inspect keyframes, and refine in a loop.",
+  "author": {
+    "name": "Yasyf Mohamedali"
+  },
+  "homepage": "https://github.com/HalFrgrd/evp",
+  "repository": "https://github.com/yasyf/cc-skills",
+  "license": "MIT",
+  "skills": "./skills/",
+  "hooks": "./.cursor-plugin/hooks.json"
+}

@@ -1,0 +1,12 @@
+{
+  "name": "open-pr",
+  "version": "0.6.21",
+  "description": "Open a pull request that reads like the repo's own maintainers wrote it — express or full lane with contribution rules via ccx vcs guidelines, house style from recent human-authored merged PRs, voice calibration, and OSS politeness/conformance passes. Ships via ccx vcs ship locally or ManagePullRequest + cursor-subscriptions on Cursor Cloud Agents.",
+  "author": {
+    "name": "Yasyf Mohamedali"
+  },
+  "repository": "https://github.com/yasyf/cc-skills",
+  "license": "MIT",
+  "skills": "./skills/",
+  "agents": "./agents/"
+}

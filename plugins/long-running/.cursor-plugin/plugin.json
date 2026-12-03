@@ -1,0 +1,13 @@
+{
+  "name": "long-running",
+  "version": "1.0.1735",
+  "description": "Run a long drive across coordinated sessions (communicator, coordinator, meta) on local setups, or via Cursor Projects (SendToAgent, ListTrackedTasks, cursor-subscriptions) on Cloud Agents.",
+  "author": {
+    "name": "Yasyf Mohamedali"
+  },
+  "repository": "https://github.com/yasyf/cc-skills",
+  "license": "MIT",
+  "skills": "./skills/",
+  "agents": "./agents/",
+  "hooks": "./.cursor-plugin/hooks.json"
+}

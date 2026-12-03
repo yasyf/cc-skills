@@ -1,0 +1,13 @@
+{
+  "name": "codex",
+  "version": "1.16.12",
+  "description": "Get a second opinion from OpenAI's Codex CLI via codex-ask for code/diff review, security review/audit, bug diagnosis, repetitive bounded sweeps, recon, or $imagegen image generation. Shares bin/codex-ask, skills, and agents with Claude Code; notes Cursor native cross-model subagents when codex CLI is unavailable.",
+  "author": {
+    "name": "Yasyf Mohamedali"
+  },
+  "repository": "https://github.com/yasyf/cc-skills",
+  "license": "MIT",
+  "skills": "./skills/",
+  "agents": "./agents/",
+  "hooks": "./.cursor-plugin/hooks.json"
+}
