@@ -34,22 +34,36 @@ You still own placement, naming, and the compression conventions below
 
 ## 2 — Generate
 
-### `generate` — raw primitive (any prompt, any supported size)
+Every subcommand takes the same three API options:
+
+| Flag | Values | Default |
+|---|---|---|
+| `--model` | any Images API model id | `gpt-image-2.6-sunburst` |
+| `--quality` | `low`, `medium`, `high`, `xhigh`, `max`, `auto` | `high` |
+| `--complexity` | `low`, `medium`, `high` — planning before rendering, separate from quality | omitted: the model's default (`high` on Sunburst) |
+
+### `generate` — raw primitive (any prompt, any valid size)
 
 ```bash
 $GENIMAGE generate --prompt "..." --size 1536x1024 \
-  [--transparent] [--edit-from IMG] [--quality low|medium|high|auto] --out PATH
+  [--transparent] [--edit-from IMG] [--model M] \
+  [--quality low|medium|high|xhigh|max|auto] [--complexity low|medium|high] --out PATH
 ```
 
 - Generations endpoint by default; `--edit-from IMG` switches to the edits
   endpoint with `IMG` as the input image — use it to keep a character or
   palette consistent across related images.
-- `--transparent` forces gpt-image-1.5 (gpt-image-2 rejects transparent
-  backgrounds); it cannot combine with `--edit-from`.
-- The API renders 1024x1024, 1536x1024, and 1024x1536. Other shapes: generate
-  a supported size and crop — the presets below do exactly that.
+- `--transparent` asks the chosen model for a transparent background, on
+  either endpoint. Pair it with a `.png` or `.webp` `--out`; JPEG has no alpha
+  channel, so `.jpg` is refused.
+- `--size` takes the recommended 1024x1024, 1536x1024, or 1024x1536, or a
+  custom `WxH`: both edges multiples of 16, each edge at most 3840, aspect
+  ratio between 1:3 and 3:1, and 655,360 to 8,294,400 total pixels, so
+  1536x864 and 3840x2160 both pass. The script rejects a size that breaks a
+  rule and names the rule, before any API call.
 - `--out` extension picks the encoding: `.png` is written as returned;
-  `.webp`/`.jpg` are re-encoded under 1 MiB.
+  `.webp`/`.jpg` are re-encoded under 1 MiB, and a transparent `.webp` keeps
+  its alpha channel.
 
 ### `logo` — mascot preset
 
@@ -66,7 +80,7 @@ tool, an octopus for an orchestrator).
 ```bash
 $GENIMAGE banner --name PROJECT --tagline "..." \
   [--logo assets/logo.png] [--variant dark|light|both] [--height 512] \
-  [--quality low|medium|high|auto] --out-dir assets
+  [--quality low|medium|high|xhigh|max|auto] --out-dir assets
 ```
 
 Renders a 1536x1024 source per variant, center-crops the middle
@@ -110,10 +124,12 @@ you haven't looked at.
 
 ## Conventions
 
-- Every output is lossy-compressed locally to **under 1 MiB** — quantized PNG
+- Every preset output, and every `generate` output ending in `.webp` or
+  `.jpg`, is lossy-compressed locally to **under 1 MiB** — quantized PNG
   logos, quality-stepping WEBP banners, JPEG social cards. Small enough for
   jj's snapshot limit and GitHub's upload caps, visually identical for flat
-  illustration.
+  illustration. A `generate` `.png` is written as returned with no size cap,
+  so give anything headed for a repo a `.webp` or `.jpg` `--out`.
 - Logos stay **PNG** (Great Docs logo auto-detection matches only svg/png);
   banners are **WEBP**; social cards are **JPEG**.
 - Generate related images in one run — or chain them with `--edit-from` /
@@ -138,16 +154,19 @@ steps. Never rename the outputs.
 **`ERROR: OPENAI_API_KEY is not set`**: walk the key chain in step 1; the
 script intentionally never prompts.
 
-**`Images API returned 4xx`**: 401 — bad or expired key; 400 mentioning size —
-use a supported size and crop locally; 429 — the env key may be billing-capped;
-prefer the 1Password key over a stale env var.
+**`Images API returned 4xx`**: 401 — bad or expired key; 400 mentioning size,
+quality, complexity, or background — the chosen `--model` lacks that option;
+drop the flag or use the default model; 429 — the env key
+may be billing-capped; prefer the 1Password key over a stale env var.
 
 **`quantized logo is N bytes, still >= 1 MiB`**: the mascot came out
 photographic or noisy — regenerate with "flat illustration, bold clean shapes"
 wording in the concept.
 
 **`could not encode ... under 1 MiB`**: same cause for banners — regenerate
-with a flatter, less textured prompt.
+with a flatter, less textured prompt. A large custom `--size` such as
+3840x2160 can exceed 1 MiB as WEBP even at the lowest quality; regenerate at a
+smaller `--size`, or write a `.png` `--out`, which skips re-encoding.
 
 **Wrong text in the image**: quote the exact name/tagline strings in the
 prompt and regenerate; text accuracy varies per generation.

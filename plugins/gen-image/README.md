@@ -1,6 +1,6 @@
 # gen-image
 
-**A mascot, README banner, and social card from one prompt, each under 1 MiB.** Images come from the OpenAI Images API and are cropped and compressed locally.
+**A mascot, README banner, and social card from one prompt, each under 1 MiB.** Images come from OpenAI's `gpt-image-2.6-sunburst` through the Images API and are cropped and compressed locally.
 
 ## Install
 
@@ -47,16 +47,16 @@ You need a custom hero image or docs illustration at a specific aspect ratio whi
 With gen-image installed, ask:
 
 ```text
-Generate a 1536x1024 illustration of the robot pup inspecting server racks, matching assets/logo.png, and save it to assets/hero.webp.
+Generate a 1536x864 illustration of the robot pup inspecting server racks, matching assets/logo.png, and save it to assets/hero.webp.
 ```
 
-The skill runs the `generate` subcommand with `--size 1536x1024`, `--edit-from assets/logo.png`, and `--out assets/hero.webp`. Because the output path ends in `.webp`, the script re-encodes the image locally to under 1 MiB. Outputs ending in `.jpg` are also re-encoded under 1 MiB, while `.png` writes the image as returned. The skill reads `assets/hero.webp` with `Read` to check composition and accuracy, re-running with a refined prompt if needed.
+The skill runs the `generate` subcommand with `--size 1536x864`, `--edit-from assets/logo.png`, and `--out assets/hero.webp`. Besides the recommended `1024x1024`, `1536x1024`, and `1024x1536`, `--size` accepts a custom `WxH` whose edges are multiples of 16 and at most 3840, with an aspect ratio between 1:3 and 3:1 and 655,360 to 8,294,400 total pixels. The script rejects any other size and names the broken rule. Because the output path ends in `.webp`, the script re-encodes the image locally to under 1 MiB. Outputs ending in `.jpg` are also re-encoded under 1 MiB, while `.png` writes the image as returned. Adding `--transparent` requests a transparent background and keeps the alpha channel in `.png` and `.webp` output. The skill reads `assets/hero.webp` with `Read` to check composition and accuracy, re-running with a refined prompt if needed.
 
 ## What's inside
 
 | Component | Type | What it does |
 | --- | --- | --- |
 | `gen-image:gen-image` | Skill | Generates and inspects logos, banners, social cards, and illustrations for repos, docs sites, and profiles. Also called by `repo-bootstrap` and `gh-profile`. |
-| `genimage.py` | CLI | Bundled Python script run through `uv run` with `generate`, `logo`, `banner`, and `brand` subcommands for OpenAI Images API calls and local sub-1 MiB compression. |
+| `genimage.py` | CLI | Bundled Python script run through `uv run` with `generate`, `logo`, `banner`, and `brand` subcommands for OpenAI Images API calls and local sub-1 MiB compression. Every subcommand takes `--model`, `--quality`, and `--complexity`; the model defaults to `gpt-image-2.6-sunburst` and quality to `high`. |
 
 Part of [cc-skills](../../README.md).

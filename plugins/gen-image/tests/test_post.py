@@ -33,15 +33,27 @@ def test_crop_band_is_centered(height, marker_row):
     assert band.getpixel((0, marker_row - 1)) != MARKER
 
 
-@pytest.mark.parametrize("fmt", ["WEBP", "JPEG"])
-def test_encode_under_limit_steps_down_quality(fmt, monkeypatch):
-    image = Image.effect_noise((1536, 768), 64).convert("RGB")
+def _noise_with_clear_half() -> Image.Image:
+    """Worst-case noise on the right half, fully transparent on the left."""
+    image = Image.effect_noise((1536, 768), 64).convert("RGBA")
+    image.paste((0, 0, 0, 0), (0, 0, 768, 768))
+    return image
+
+
+@pytest.mark.parametrize(
+    ("fmt", "transparent", "mode"),
+    [("WEBP", False, "RGB"), ("JPEG", False, "RGB"), ("WEBP", True, "RGBA")],
+    ids=["webp", "jpeg", "webp-transparent"],
+)
+def test_encode_under_limit_steps_down_quality(fmt, transparent, mode, monkeypatch):
+    image = _noise_with_clear_half()
     at_q92 = BytesIO()
-    image.save(at_q92, format=fmt, quality=92)
+    image.convert(mode).save(at_q92, format=fmt, quality=92)
     monkeypatch.setattr(post, "MAX_BYTES", at_q92.tell())  # force at least one step-down
-    encoded = post.encode_under_limit(image, fmt)
+    encoded = post.encode_under_limit(image, fmt, transparent=transparent)
     assert len(encoded) < at_q92.tell()
-    assert Image.open(BytesIO(encoded)).format == fmt
+    reopened = Image.open(BytesIO(encoded))
+    assert (reopened.format, reopened.mode) == (fmt, mode)
 
 
 @pytest.mark.parametrize("fmt", ["WEBP", "JPEG"])
@@ -55,11 +67,43 @@ def test_encode_under_limit_holds_real_limit_for_noise(fmt):
 
 def test_encode_under_limit_exits_when_impossible(monkeypatch):
     monkeypatch.setattr(post, "MAX_BYTES", 100)
-    with pytest.raises(SystemExit, match="under 1 MiB"):
+    with pytest.raises(SystemExit) as exc:
         post.encode_under_limit(Image.effect_noise((1536, 768), 64), "JPEG")
+    assert exc.value.code == "ERROR: could not encode JPEG under 1 MiB even at quality 47"
 
 
-def test_reencode_under_limit_accepts_bytes(monkeypatch):
+def _clear_with_opaque_square() -> Image.Image:
+    image = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
+    image.paste((200, 40, 40, 255), (256, 256, 768, 768))
+    return image
+
+
+def _png_bytes(image: Image.Image) -> bytes:
+    out = BytesIO()
+    image.save(out, format="PNG")
+    return out.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("encode", "fmt"),
+    [
+        (lambda image: post.encode_under_limit(image, "WEBP", transparent=True), "WEBP"),
+        (lambda image: post.reencode_under_limit(_png_bytes(image), "WEBP", transparent=True), "WEBP"),
+        (lambda image: post.encode_logo(_png_bytes(image)), "PNG"),
+    ],
+    ids=["encode-under-limit-webp", "reencode-under-limit-webp", "encode-logo-png"],
+)
+def test_alpha_survives_post_processing(encode, fmt):
+    encoded = encode(_clear_with_opaque_square())
+    assert len(encoded) < post.MAX_BYTES
+    reopened = Image.open(BytesIO(encoded))
+    assert reopened.format == fmt
+    rgba = reopened.convert("RGBA")
+    assert rgba.getpixel((10, 10))[3] == 0
+    assert rgba.getpixel((512, 512))[3] == 255
+
+
+def test_reencode_under_limit_accepts_bytes():
     encoded = post.reencode_under_limit(_banner_source(), "WEBP")
     assert len(encoded) < post.MAX_BYTES
     assert Image.open(BytesIO(encoded)).format == "WEBP"
