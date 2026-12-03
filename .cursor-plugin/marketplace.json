@@ -23,7 +23,7 @@
       "name": "repo-bootstrap",
       "source": "plugins/repo-bootstrap",
       "description": "Bootstrap new projects and repos with base conventions plus opinionated Python, Go, and Swift layers (SPM package/CLI or Xcode app), each with opt-in docs/release features.",
-      "version": "0.61.79"
+      "version": "0.61.80"
     },
     {
       "name": "llm-prompts",
@@ -35,13 +35,13 @@
       "name": "writing-docs",
       "source": "plugins/writing-docs",
       "description": "Apply Diataxis modes, a technical-builder voice, the canonical README skeleton (one live install path, install-to-quickstart coherence, no internals), and a slop-cop prose-lint pass when writing project documentation, READMEs, tutorials, how-tos, or reference.",
-      "version": "0.7.6"
+      "version": "0.7.7"
     },
     {
       "name": "gen-image",
       "source": "plugins/gen-image",
       "description": "Generate project images — mascot logos, README banners (dark/light), social cards, illustrations — via the OpenAI Images API with local under-1MiB compression.",
-      "version": "0.1.1"
+      "version": "0.1.2"
     },
     {
       "name": "gh-profile",
@@ -71,49 +71,49 @@
       "name": "show",
       "source": "plugins/show",
       "description": "Choose the right surface before delivering to the human — prose, AskUserQuestion/AskQuestion, a static Artifact page or Cursor Canvas (WriteCanvas), or a live cc-present board.",
-      "version": "0.2.3"
+      "version": "0.2.4"
     },
     {
       "name": "design-doc",
       "source": "plugins/design-doc",
       "description": "Run an assumptions-first architecture design — stable-ID registers, decision-by-question rounds, adversarial review, spikes — and ship it as an interactive HTML doc plus PDF, with cc-present MCP App / AskQuestion interview guidance and Cursor Canvas summaries.",
-      "version": "0.18.9"
+      "version": "0.18.10"
     },
     {
       "name": "incident-retro",
       "source": "plugins/incident-retro",
       "description": "Write incident retrospectives as an interactive HTML page rendered from one canonical retro.json: outage windows, derived timing tiles, swimlane timeline, causes with evidence, action items with live GitHub state, Datadog and Slack snapshots, reader comments, and PDF export.",
-      "version": "0.7.53"
+      "version": "0.7.54"
     },
     {
       "name": "orca",
       "source": "plugins/orca",
       "description": "Launch Orca workers on a Sprite or a local worktree, reclaim what a settled Dispatch left behind, and diagnose a stuck lane, with a repository's values checked in once as .orca.json.",
-      "version": "0.1.103"
+      "version": "0.1.104"
     },
     {
       "name": "long-running",
       "source": "plugins/long-running",
       "description": "Run a long drive across coordinated sessions (communicator, coordinator, meta) on local setups, or via Cursor Projects (SendToAgent, ListTrackedTasks, cursor-subscriptions) on Cloud Agents.",
-      "version": "1.0.1735"
+      "version": "1.0.1736"
     },
     {
       "name": "live-dashboard",
       "source": "plugins/live-dashboard",
       "description": "A live dashboard assembled per task from typed components: PRs waiting for review, stack landing previews, Slack test-thread feeds, latency percentiles, design gates, Datadog monitors, cci lanes, and local components, plus Cursor Canvas snapshots and Cloud Agent App hosting.",
-      "version": "0.5.15"
+      "version": "0.5.16"
     },
     {
       "name": "open-pr",
       "source": "plugins/open-pr",
       "description": "Open a PR in the repo's own voice — guidelines and template from ccx, house style scouted from recent human-authored merged PRs, OSS politeness and standards pass, shipped via ccx vcs ship (or ManagePullRequest + cursor-subscriptions on Cursor Cloud Agents).",
-      "version": "0.6.21"
+      "version": "0.6.22"
     },
     {
       "name": "plans",
       "source": "plugins/plans",
       "description": "Write a plan in plan mode with code-grounded fix steps and a workflow table, and answer a code review that re-enters plan mode with every comment carried verbatim.",
-      "version": "0.1.1"
+      "version": "0.1.2"
     }
   ]
 }
