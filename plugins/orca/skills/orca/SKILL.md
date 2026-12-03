@@ -606,7 +606,7 @@ connect or banner that times out or an exit of 0 that prints nothing, revives it
 and reads once more: on `sprites` only, `sprite checkpoint create` (`WORKER_SPRITE`, else `sprite` on
 PATH) followed by `sprite restore` of that new checkpoint (which restarts a Sprite whose
 API reads `running` while its sshd and `sprite exec` hang, with its disk as it
-was); on `boat` and other providers, `cc-remote wake <workspace>`. The revive goes to stderr, and a read that fails again keeps the Sprite, except under `--destroy WORKSPACE LANE --unverified`, which destroys it unsaved and says so: the drive passes that only for a superseded attempt's Sprite, never a job's current worker. A branch whose first-parent history begins at a root commit
+was); on `boat` and other providers, `cc-remote resume <workspace>`. The revive goes to stderr, and a read that fails again keeps the Sprite, except under `--destroy WORKSPACE LANE --unverified`, which destroys it unsaved and says so: the drive passes that only for a superseded attempt's Sprite, never a job's current worker. A branch whose first-parent history begins at a root commit
 GitHub's default branch shares no history with, such as the
 `cc-notes-source-live-v2` branch cc-notes pins its own records on, is no lane's
 work: `--held`, `--save`, `--destroy` and `--done` all pass over it. A Sprite with no checkout at its project root, such as a claimed

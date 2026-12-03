@@ -754,12 +754,12 @@ class CcRemote:
     def revive(self, sprite: Sprite) -> str | None:
         if sprite.provider != "sprites":
             try:
-                woke = subprocess.run([CC_REMOTE, "wake", sprite.workspace], capture_output=True, text=True, timeout=REVIVE_S)
+                woke = subprocess.run([CC_REMOTE, "resume", sprite.workspace], capture_output=True, text=True, timeout=REVIVE_S)
             except subprocess.TimeoutExpired:
-                return f"cc-remote wake gave no answer in {REVIVE_S} s"
+                return f"cc-remote resume gave no answer in {REVIVE_S} s"
             if woke.returncode != 0:
-                return f"cc-remote wake: {unanswered(woke)}"
-            print(f"revived {sprite.provider} workspace {sprite.workspace}, whose ssh gave no answer, with cc-remote wake", file=sys.stderr)
+                return f"cc-remote resume: {unanswered(woke)}"
+            print(f"revived {sprite.provider} workspace {sprite.workspace}, whose ssh gave no answer, with cc-remote resume", file=sys.stderr)
             return None
         named = (*self.org(sprite), "-s", sprite.workspace)
         try:
@@ -1358,7 +1358,7 @@ def main() -> int:
         "A settled dispatch whose worktree and terminal a cc-remote Sprite task records, with the workspace still recorded, has its Sprite destroyed "
         "with cc-remote destroy, WORKER_CC_REMOTE, else ccRemote in the working directory's .orca.json, else cc-remote on PATH, under the CC_REMOTE_CONFIG it inherits, else ccRemoteConfig in that .orca.json, which refuses a machine without that workspace's label and removes its Orca environment, once no unsettled dispatch "
         "shares the workspace, no file under $XDG_STATE_HOME/orca-gc/kept names it, as a drive job end writes to keep the Sprite paused for its job's next lane, no file under $XDG_STATE_HOME/orca-gc/kept names it, which a drive job end writes to keep the Sprite paused for its job's next lane and --destroy removes, "
-        "shares the workspace, its terminal reads idle twice (skipped under --done), and its checkout, read over ssh, or through cc-remote step when ssh itself fails, after a read the workspace gives no answer to revives it (with sprite checkpoint create and a restore of that checkpoint, WORKER_SPRITE else sprite on PATH, for sprites, or cc-remote wake for other providers) and reads it once more, is clean in every worktree, holds no other branch or stash with commits on no remote, whose tip GitHub holds neither as a branch's head, an open or merged PR's head, whatever its base, nor in its default branch, and has its HEAD on origin "
+        "shares the workspace, its terminal reads idle twice (skipped under --done), and its checkout, read over ssh, or through cc-remote step when ssh itself fails, after a read the workspace gives no answer to revives it (with sprite checkpoint create and a restore of that checkpoint, WORKER_SPRITE else sprite on PATH, for sprites, or cc-remote resume for other providers) and reads it once more, is clean in every worktree, holds no other branch or stash with commits on no remote, whose tip GitHub holds neither as a branch's head, an open or merged PR's head, whatever its base, nor in its default branch, and has its HEAD on origin "
         "or landed, which GitHub answers for the Sprite's own origin from any working directory; when GitHub cannot answer, such as under a rate limit, the Sprite is kept and named. A removal Orca answers with an error, such as runtime_unavailable when the runtime drops the connection, still counts as removed when "
         "the worktree's directory is gone afterwards, and the Orca error follows on its own error line. A worktree Orca answers selector_not_found for, because it "
         "no longer tracks it, is removed with git worktree remove after the same checks, and kept and named when git refuses. Cleanup is paused until $XDG_STATE_HOME/orca-gc/resumed, default ~/.local/state/orca-gc/resumed, "
@@ -1414,7 +1414,7 @@ def main() -> int:
     parser.add_argument("--destroy", nargs=2, metavar=("WORKSPACE", "LANE"), help="save what this cc-remote workspace's Sprite holds on no remote as --save does, then destroy it and its Orca environment, and print both")
     parser.add_argument("--unverified", action="store_true", help="with --destroy, destroy a Sprite whose checkout ssh cannot read even after a revive, unsaved, and say so: for a superseded attempt's Sprite, never a job's current worker")
     parser.add_argument("--wake", metavar="WORKSPACE", help="wake this cc-remote workspace's Sprite and reconnect Orca to the runtime it runs, starting no worker")
-    parser.add_argument("--revive", metavar="WORKSPACE", help="revive this cc-remote workspace (checkpoint and restore for sprites, cc-remote wake for other providers), as a read it gives no answer to does, then reconnect Orca to it")
+    parser.add_argument("--revive", metavar="WORKSPACE", help="revive this cc-remote workspace (checkpoint and restore for sprites, cc-remote resume for other providers), as a read it gives no answer to does, then reconnect Orca to it")
     parser.add_argument("--new", action="store_true", help="the recurring pass: a bounded batch of settled dispatches, capped closes and removals, backing off when Orca is slow")
     parser.add_argument("--shells", action="store_true", help="with --new, also close empty Orca shells quiet for three days")
     parser.add_argument("--dry-run", action="store_true", help="print what gc would do and change nothing")

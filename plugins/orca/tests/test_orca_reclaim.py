@@ -1914,7 +1914,7 @@ class OrcaArgvTest(unittest.TestCase):
                 return orca_gc.subprocess.CompletedProcess(command, *next(answers))
             if command[0] == orca_gc.CC_REMOTE and command[1] == "step":
                 raise orca_gc.subprocess.TimeoutExpired(command, orca_gc.STEP_S)
-            if command[0] == orca_gc.CC_REMOTE and command[1] == "wake":
+            if command[0] == orca_gc.CC_REMOTE and command[1] == "resume":
                 return orca_gc.subprocess.CompletedProcess(command, 0, "", "")
             return orca_gc.subprocess.CompletedProcess(command, 0, '{"default_branch": "dev", "status": "behind"}', "")
 
@@ -1925,7 +1925,7 @@ class OrcaArgvTest(unittest.TestCase):
             found = orca_gc.CcRemote(Path("/nonexistent")).checkout(orca_gc.Sprite("boat-abc", "boat-abc", str(config), "/home/user/repo", "env_boat", "boat"))
         self.assertEqual(found.head, "a" * 40)
         self.assertEqual([command for command in argv if command[0] == "sprite"], [])
-        self.assertEqual(argv[2], [orca_gc.CC_REMOTE, "wake", "boat-abc"])
+        self.assertEqual(argv[2], [orca_gc.CC_REMOTE, "resume", "boat-abc"])
         self.assertEqual([command[0] for command in argv[:4]], ["ssh", orca_gc.CC_REMOTE, orca_gc.CC_REMOTE, "ssh"])
 
     def test_a_boat_workspace_revive_reports_cc_remote_wake_failure(self):
@@ -1935,13 +1935,13 @@ class OrcaArgvTest(unittest.TestCase):
         def fake(command, **_):
             if command[0] == "ssh":
                 return orca_gc.subprocess.CompletedProcess(command, 0, "", "")
-            if command[0] == orca_gc.CC_REMOTE and command[1] == "wake":
+            if command[0] == orca_gc.CC_REMOTE and command[1] == "resume":
                 return orca_gc.subprocess.CompletedProcess(command, 1, "", "sandbox expired\n")
             raise AssertionError(f"unexpected command: {command}")
 
         orca_gc.subprocess.run = fake
         found = orca_gc.CcRemote(Path("/nonexistent")).checkout(orca_gc.Sprite("boat-abc", "boat-abc", "/s/ssh/boat-abc.ssh", "/home/user/repo", "env_boat", "boat"))
-        self.assertEqual(found, "ssh to boat-abc could not read /home/user/repo: it printed nothing, and reviving it failed: cc-remote wake: sandbox expired")
+        self.assertEqual(found, "ssh to boat-abc could not read /home/user/repo: it printed nothing, and reviving it failed: cc-remote resume: sandbox expired")
 
     def test_an_ssh_read_that_exits_0_printing_nothing_is_no_read(self):
         original = orca_gc.subprocess.run
