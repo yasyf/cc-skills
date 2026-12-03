@@ -43,7 +43,10 @@ no `.orca.json` passes the variables itself.
 
 ## Launch a worker
 
-Implementation and test workers default to an unused preinstalled Sprite agents
+Implementation beyond a few edits does not launch here: it runs on
+gemini-4-neon as a Cursor cloud agent through the repo's Cursor skill (the
+monorepo's `cursor-cloud`), or as a local `agent -p` where the repo has none.
+Claude and Codex lanes, and test workers, default to an unused preinstalled Sprite agents
 workspace. The launcher claims it exclusively, refreshes the requested ref
 shallowly, prepares the agent, and attaches the native Task in one invocation.
 When no compatible unused workspace is ready, it creates the lane's workspace.
@@ -817,12 +820,15 @@ inherit a local lane's shipping obligations.
 
 ## Models
 
-Root orchestrators and Claude implementation workers run Opus. Codex review,
+Root orchestrators and Claude workers run Opus; implementation beyond a few
+edits runs on gemini-4-neon in Cursor, outside Orca. Codex review,
 diagnosis, sweeps and shell-heavy lanes run `gpt-6.1-sol` on the standard tier;
 only an incident lane adds `WORKER_SERVICE_TIER=fast` with `WORKER_INCIDENT=1`.
-Every lane runs at `high` effort or below, Claude and Codex alike, by the
+Every Orca lane runs at `high` effort or below, Claude and Codex alike, by the
 owner's Nov 15 words "nothing should be running at xhigh": launch with `high`
-where a brief or older page says `xhigh`. Fable is for exceptional cases only:
+where a brief or older page says `xhigh`. His Dec 2 pick sets gemini-4-neon
+Cursor runs, which are not Orca lanes, by decision density: `xhigh` for
+decision-dense work, `high` otherwise. Fable is for exceptional cases only:
 local, for the most sensitive implementation, using the machine's existing
 interactive authentication. Preserve explicitly requested models and effort
 within these roles. Never use Fable as a general fallback or set
@@ -830,7 +836,7 @@ within these roles. Never use Fable as a general fallback or set
 
 | Alias | Model ID | Placement |
 | --- | --- | --- |
-| `opus` | `claude-opus-5-5` | Root orchestrators and the Claude implementation default |
+| `opus` | `claude-opus-5-5` | Root orchestrators and Claude implementation where no Cursor route applies |
 | `sonnet` | `claude-sonnet-5-5` | Explicitly selected Claude worker |
 | `fable` | `claude-fable-5-2` | Exceptional: explicit local, most sensitive implementation only |
 | `gpt-6.1-sol` | `gpt-6.1-sol` | Codex review, diagnosis, sweeps and shell-heavy lanes on the standard tier; incident lanes add the fast tier |
