@@ -6,8 +6,10 @@ version change, and tag the bump commit `<name>--v<version>`. The installed-plug
 cache only re-pulls on a version move, so content shipped without a bump goes
 stale on every consumer. The bump commit also pins the plugin's marketplace
 entry to that tag, so Claude Code installs the tagged tree rather than whatever
-the default branch holds when it copies. A version bumped by hand has no drift
-but no tag either, so it gets the same tag and pin with no bump. Guarded plugins
+the default branch holds when it copies, and carries the version into the
+plugin's Cursor manifest and Cursor marketplace entry, where they exist. A
+version bumped by hand has no drift but no tag either, so it gets the same tag
+and pin with no bump. Guarded plugins
 (binary-pinned) get a drift warning instead of a bump. A plugin in lockstep with
 a binary it builds and pins waits, unbumped, while a commit newer than the pinned
 build changes both the binary's source and the rest of the plugin; the run its
@@ -53,6 +55,7 @@ BOT_NAME = "github-actions[bot]"
 BOT_EMAIL = "41898282+github-actions[bot]@users.noreply.github.com"
 ROOT_EXCLUDES = (".claude-plugin", ".cursor-plugin", ".github", ".claude", ".gitignore")
 MARKETPLACE = Path(".claude-plugin") / "marketplace.json"
+CURSOR_MARKETPLACE = Path(".cursor-plugin") / "marketplace.json"
 
 
 def _git(repo: Path, *args: str, text: bool = True) -> subprocess.CompletedProcess:
@@ -318,6 +321,29 @@ def pin_marketplace(repo: Path, bumps: list[Result]) -> list[str]:
     return [str(MARKETPLACE)]
 
 
+def level_cursor(repo: Path, bumps: list[Result]) -> list[str]:
+    """Write each bumped plugin's new version into its Cursor manifest and Cursor marketplace entry; the Cursor files it wrote."""
+    written = []
+    for r in bumps:
+        manifest = Path(r.root) / ".cursor-plugin" / "plugin.json"
+        if (path := repo / manifest).is_file():
+            raw = path.read_text(encoding="utf-8")
+            path.write_text(bump_manifest_text(raw, json.loads(raw)["version"], r.new_version), encoding="utf-8")
+            written.append(str(manifest))
+    path = repo / CURSOR_MARKETPLACE
+    if not path.is_file():
+        return written
+    marketplace = json.loads(path.read_text(encoding="utf-8"))
+    versions = {r.name: r.new_version for r in bumps}
+    entries = [entry for entry in marketplace["plugins"] if entry["name"] in versions]
+    if not entries:
+        return written
+    for entry in entries:
+        entry["version"] = versions[entry["name"]]
+    path.write_text(json.dumps(marketplace, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return [*written, str(CURSOR_MARKETPLACE)]
+
+
 def _version_move(r: Result) -> str:
     return r.version if r.verdict == "publish" else f"{r.version}→{r.new_version}"
 
@@ -326,7 +352,7 @@ def commit_and_push(repo: Path, bumps: list[Result], branch: str, lockstep: tupl
     analyzed = _git_out(repo, "rev-parse", "HEAD").strip()
     for r in bumps:
         (repo / r.manifest).write_text(r.new_text, encoding="utf-8")  # precomputed + validated in analyze
-    _git_out(repo, "add", *(r.manifest for r in bumps), *pin_marketplace(repo, bumps))
+    _git_out(repo, "add", *(r.manifest for r in bumps), *pin_marketplace(repo, bumps), *level_cursor(repo, bumps))
     if len(bumps) == 1:
         r = bumps[0]
         message = [f"chore(plugins): autobump {r.name} {_version_move(r)} [skip ci]"]

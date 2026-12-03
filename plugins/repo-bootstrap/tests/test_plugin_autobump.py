@@ -453,6 +453,69 @@ def test_a_pin_already_on_main_still_gets_the_tag_a_failed_run_never_pushed(repo
     assert _out(remote, "rev-parse", "a--v0.2.0^{commit}") == sha
 
 
+@pytest.mark.parametrize(
+    ("root", "cursor", "changed"),
+    [
+        pytest.param(
+            "plugins/a",
+            True,
+            [".claude-plugin/marketplace.json", ".cursor-plugin/marketplace.json", "plugins/a/.claude-plugin/plugin.json", "plugins/a/.cursor-plugin/plugin.json"],
+            id="nested-plugin",
+        ),
+        pytest.param(
+            ".",
+            True,
+            [".claude-plugin/marketplace.json", ".claude-plugin/plugin.json", ".cursor-plugin/marketplace.json", ".cursor-plugin/plugin.json"],
+            id="root-plugin",
+        ),
+        pytest.param("plugins/a", False, [".claude-plugin/marketplace.json", "plugins/a/.claude-plugin/plugin.json"], id="no-cursor-manifest"),
+    ],
+)
+def test_a_bump_carries_its_version_into_the_cursor_manifest_and_marketplace_entry_it_has(repo, tmp_path, monkeypatch, root, cursor, changed):
+    prefix = "" if root == "." else f"{root}/"
+    cursor_manifest = f"{prefix}.cursor-plugin/plugin.json"
+    cursor_manifest_text = json.dumps({"name": "a", "description": "é", "version": "0.1.0", "skills": "./skills/"}, indent=2, ensure_ascii=False) + "\n"
+    cursor_entries = [{"name": "b", "source": "plugins/b", "description": "b", "version": "0.3.0"}]
+    _write(repo, _manifest_path(root), _manifest_text("a", "0.1.0"))
+    _write(repo, _manifest_path("plugins/b"), _manifest_text("b", "0.3.0"))
+    _write(repo, "plugins/b/.cursor-plugin/plugin.json", _manifest_text("b", "0.3.0"))
+    _write(repo, ".claude-plugin/marketplace.json", json.dumps({"name": "m", "plugins": [{"name": "a", "source": f"./{prefix}"}, {"name": "b", "source": "./plugins/b"}]}, indent=2) + "\n")
+    if cursor:
+        _write(repo, cursor_manifest, cursor_manifest_text)
+        cursor_entries.insert(0, {"name": "a", "source": root, "description": "é", "version": "0.1.0"})
+    cursor_marketplace_text = json.dumps({"name": "m", "plugins": cursor_entries}, indent=2, ensure_ascii=False) + "\n"
+    _write(repo, ".cursor-plugin/marketplace.json", cursor_marketplace_text)
+    _run(repo, "tag", "b--v0.3.0", _commit(repo, "create a + b"))
+    _write(repo, f"{prefix}src.py", "print('x')\n")
+    before = _commit(repo, "add a content")
+    remote = _published(repo, tmp_path)
+
+    _set_env(monkeypatch, repo, dry_run="false", force="1")
+    assert autobump.main() == 0
+
+    bump = _out(remote, "rev-parse", "a--v0.1.1^{commit}")
+    assert _out(remote, "rev-parse", "main") == bump
+    assert _out(remote, "diff", "--name-only", before, bump).splitlines() == changed
+    assert (repo / ".cursor-plugin/marketplace.json").read_text() == cursor_marketplace_text.replace('"version": "0.1.0"', '"version": "0.1.1"')
+    assert (repo / "plugins/b/.cursor-plugin/plugin.json").read_text() == _manifest_text("b", "0.3.0")
+    if cursor:
+        assert (repo / cursor_manifest).read_text() == cursor_manifest_text.replace('"version": "0.1.0"', '"version": "0.1.1"')
+
+
+def test_a_hand_bumped_version_levels_a_lagging_cursor_manifest_in_its_pin_commit(repo, tmp_path, monkeypatch):
+    _write(repo, "plugins/a/.cursor-plugin/plugin.json", _manifest_text("a", "0.1.0"))
+    sha = _hand_bumped(repo)
+    remote = _published(repo, tmp_path)
+
+    _set_env(monkeypatch, repo, dry_run="false", force="1")
+    assert autobump.main() == 0
+
+    assert _out(remote, "rev-parse", "a--v0.2.0^{commit}") == sha
+    assert _out(remote, "diff", "--name-only", sha, "main").splitlines() == [".claude-plugin/marketplace.json", "plugins/a/.cursor-plugin/plugin.json"]
+    assert _out(remote, "show", "main:plugins/a/.cursor-plugin/plugin.json") + "\n" == _manifest_text("a", "0.2.0")
+    assert _by_name(autobump.analyze(repo, set(), []), "a").verdict == "clean"
+
+
 def test_a_version_published_in_a_commit_its_pin_does_not_carry_waits(repo):
     _pinned_plugin(repo)
     _write(repo, "plugins/a/x/main.go", "package main // verb\n")
