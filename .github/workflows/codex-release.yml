@@ -80,6 +80,10 @@ jobs:
           chmod +x plugins/codex/bin/codex-ask.binrun
           jq --arg v "$version" '.version = $v' plugins/codex/.claude-plugin/plugin.json > plugins/codex/.claude-plugin/plugin.json.tmp
           mv plugins/codex/.claude-plugin/plugin.json.tmp plugins/codex/.claude-plugin/plugin.json
+          jq --arg v "$version" '.version = $v' plugins/codex/.cursor-plugin/plugin.json > plugins/codex/.cursor-plugin/plugin.json.tmp
+          mv plugins/codex/.cursor-plugin/plugin.json.tmp plugins/codex/.cursor-plugin/plugin.json
+          jq --arg v "$version" '(.plugins[] | select(.name == "codex") | .version) = $v' .cursor-plugin/marketplace.json > .cursor-plugin/marketplace.json.tmp
+          mv .cursor-plugin/marketplace.json.tmp .cursor-plugin/marketplace.json
       - name: Validate descriptor
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -99,7 +103,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f plugins/codex/bin/codex-ask.binrun plugins/codex/.claude-plugin/plugin.json
+          git add -f plugins/codex/bin/codex-ask.binrun plugins/codex/.claude-plugin/plugin.json plugins/codex/.cursor-plugin/plugin.json .cursor-plugin/marketplace.json
           if git diff --cached --quiet; then
             echo "${GITHUB_REF_NAME} already carries its descriptor and manifest"
           else

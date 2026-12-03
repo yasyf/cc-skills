@@ -6,9 +6,12 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 CLAUDE_MARKETPLACE = REPO_ROOT / ".claude-plugin" / "marketplace.json"
 CURSOR_MARKETPLACE = REPO_ROOT / ".cursor-plugin" / "marketplace.json"
+WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 
 KEBAB_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 CURSOR_HOOK_EVENTS = {
@@ -96,6 +99,30 @@ def test_each_plugin_has_valid_cursor_manifest_sharing_components() -> None:
             assert not (plugin_dir / ".cursor-plugin" / dup).exists(), (
                 f"{manifest['name']}: duplicated {dup}/ under .cursor-plugin/"
             )
+
+
+@pytest.mark.parametrize(
+    ("workflow", "plugin"),
+    [
+        pytest.param("codex-release.yml", "codex", id="codex"),
+        pytest.param("slop-cop-descriptor.yml", "slop-cop", id="slop-cop"),
+    ],
+)
+def test_a_release_workflow_moves_and_stages_the_cursor_versions_with_the_claude_manifest(workflow: str, plugin: str) -> None:
+    text = (WORKFLOWS / workflow).read_text()
+
+    for manifest in (f"plugins/{plugin}/.claude-plugin/plugin.json", f"plugins/{plugin}/.cursor-plugin/plugin.json"):
+        assert f"""jq --arg v "$version" '.version = $v' {manifest} > """ in text
+    assert (
+        f"""jq --arg v "$version" '(.plugins[] | select(.name == "{plugin}") | .version) = $v' .cursor-plugin/marketplace.json > """
+        in text
+    )
+    (staged,) = [line.split() for line in text.splitlines() if line.lstrip().startswith("git add ")]
+    assert {
+        f"plugins/{plugin}/.claude-plugin/plugin.json",
+        f"plugins/{plugin}/.cursor-plugin/plugin.json",
+        ".cursor-plugin/marketplace.json",
+    } <= set(staged)
 
 
 def test_cc_format_hooks_are_overridden_with_cursor_hooks_json() -> None:
