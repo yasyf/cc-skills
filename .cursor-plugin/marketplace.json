@@ -89,7 +89,7 @@
       "name": "orca",
       "source": "plugins/orca",
       "description": "Launch Orca workers on a Sprite or a local worktree, reclaim what a settled Dispatch left behind, and diagnose a stuck lane, with a repository's values checked in once as .orca.json.",
-      "version": "0.1.104"
+      "version": "0.1.105"
     },
     {
       "name": "long-running",
