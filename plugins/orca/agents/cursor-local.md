@@ -26,15 +26,15 @@ Input: the brief, the effort (`high` or `xhigh`), the repo's checkout, and eithe
    End with a short summary of what you changed and anything the session must decide.
    ```
 
-4. Start the agent detached, so it outlives you and its exit always reaches the session as one record:
+4. Start the agent detached, so it outlives you and its exit always reaches the session as one record. The exit post runs as the session, which may bind another drive before the agent ends; `CCI_PARENT_SESSION` makes cci post it for the session on the launch drive instead of refusing it, and `exit.out` keeps anything the post prints:
 
    ```sh
    R=<run directory>
    nohup zsh -c '
      agent --prompt-file "$0/prompt.md" -m gemini-4-neon --reasoning-effort "$1" --always-approve --cwd "$2" > "$0/agent.out" 2>&1
      code=$?; kind=done; [ $code -eq 0 ] || kind=blocked
-     cci post --drive "$3" --lane cursor-local --kind $kind --to "peer:$4" "cursor-local $5 exit=$code head=$(git -C "$2" rev-parse --short HEAD) out=$0/agent.out"
-   ' "$R" <effort> <worktree> <drive> <id> <branch> > /dev/null 2>&1 &
+     CCI_PARENT_SESSION="$4" cci post --drive "$3" --lane cursor-local --kind $kind --to "peer:$4" "cursor-local $5 exit=$code head=$(git -C "$2" rev-parse --short HEAD) out=$0/agent.out"
+   ' "$R" <effort> <worktree> <drive> <id> <branch> > "$R/exit.out" 2>&1 &
    echo $!
    ```
 
