@@ -74,6 +74,26 @@ A `Handoff:` brief names an open PR, its branch and head, and one event. Work in
 
 ## Return & Limits
 
-- Save your full return first via `drive job report <your job> - <<'EOF'`, then end your turn on its first line alone (`SubagentStop` rejects final messages over one line / 500 chars). See `drive manual builder "Return"` for every line and verdict rule, and `drive manual builder "Releases"` / `drive manual builder "Waits and reads"` when relevant.
+- Save your full return first via `drive job report <your job> - <<'EOF'`, then end your turn on its first line alone (`SubagentStop` rejects final messages over one line / 500 chars). See `drive manual builder "Return"` for every line and verdict rule, and `drive manual builder "Releases"` when relevant.
 - Post nothing to Slack and message him nowhere — the communicator writes every message he gets.
 - Never stop, signal, suspend, or close another session, Orca, terminal host, or process of unknown ownership, and leave other agents' PRs untouched.
+
+## On a Sprite
+
+When your brief opens with `Remote lane:`, you run as an Orca worker on a Sprite (with no local copy of the drive's records or Slack credentials):
+
+- Work in Orca's checkout on a branch from the default branch; run Rust/Go checks locally with `CARGO_LOCAL=1` / `GO_LOCAL=1` (TypeScript goes to CI).
+- Run `drive` verbs normally (your Sprite relays them to the Mac; never wrap `drive` in `timeout` or kill). Allowed verbs: `job report`, `job ask`, `job set --repro`, `job replies`, `job held`, `pr add`, `pr set --flaky`, `plan search`, `datadog`, `fde-scan`, `manual`, `page-owner`, `status`, `wait`. If a verb refuses with `No Sprite lane runs …`, return `BLOCKED` naming the step and command.
+- Read a red check's whole log here: write it to a file under your scratch directory and search it with `grep` or `awk` rather than print it whole. A job's log, its build's jobs and states and its artifacts on the repository's own CI read with the verbs the repository names, each through the sprite door under the Sprite's four-hour AWS session. A GitHub Actions job's log is `ccx vcs job-log <job> -R <owner/repo> --budget 1000000`, since its default budget keeps only the log's tail.
+- Start your own branch's test build via the repository's build verb after pushing.
+- Read drive files (`reports/`, `asks/`, `repro/`, `scratch/`, `jobs/`), `cci`/`ccn`, or `cc-slack` via `orca orchestration ask --question "<READ ...>" --wait --json` (see `drive manual builder "On a Sprite"` for the full read table).
+- After keeping your report with `drive job report` (or `drive job ask`), finish through Orca: `orca orchestration send --type worker_done --outcome succeeded --subject "<first line>" --body "<report>"` (or `--outcome failed` for `BLOCKED`, or `orca orchestration ask --question "ASK <paths>"` for `ASK`). Read incoming mail via `orca orchestration check` (`--terminal <handle>`, never `--from`), and wait for expected mail with `orca orchestration check --wait --timeout-ms 230000` (`run_in_background: true`). Leave the Sprite as is when done.
+
+## Waits and reads
+
+- Once the PR is registered, return `PUSHED` rather than watching it. Never poll in `sleep`/`until`/`while` loops.
+- To wait on a PR or GitHub Actions run, read it once and block on `drive wait <its link>` (passing the printed `--after <offset>` on subsequent waits).
+- Never wait on the GitHub quota: if `ccx` refuses under its rate-limit floor, run one batched `gh api graphql` query; back off only on GitHub's own 403 or 429.
+- Run long builds, tests, deploys, or waits with `run_in_background: true` on a `Remote lane:` (end your turn to wait), or via the step's own wait (`kubectl wait`, devbox/release watch verb) on this Mac.
+- Write loops, nested substitutions, and multi-step bash logic to a script under your scratch directory and run it, rather than tripping permission/parser holds.
+- You have no `AskUserQuestion`; decide what is yours and surface his decisions via `ASK`.
