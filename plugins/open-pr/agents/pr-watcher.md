@@ -320,8 +320,7 @@ The caller pays one message and keeps their work.
 <success_criteria>
 A correct run sends only when a send condition holds, sends
 `ready-to-merge` before any other action once the script prints it,
-continues after an eviction report, and ends after one final verdict. Every ship passed all
-four gates and left an attempt recorded in the state file. That file lets
-a resumed instance continue without re-deriving anything. The turn never
-ends between polls short of a final verdict. Verify against these before finishing.
+continues after an eviction report, and ends after one final verdict. Every ship passes all
+four gates and records an attempt in the state file so a resumed instance can continue without re-deriving state. The turn never
+ends between polls short of a final verdict.
 </success_criteria>

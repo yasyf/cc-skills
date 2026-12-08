@@ -1,6 +1,6 @@
 ---
 name: codex-wrapper-async
-description: Async owner lane to gpt-6.1-sol via codex-ask --dispatch. Pass one fully self-contained codex question plus a lane name (or dir) as the prompt; the agent dispatches async, waits on the run's AWAIT line in the foreground, and returns the disk reply. Spawn one owner per lane when the caller wants codex runs completing in parallel, each owner holding its own run; the single-call blocking relay is codex-wrapper.
+description: Async owner lane to OpenAI Codex CLI via `codex-ask --dispatch`. Pass one fully self-contained codex question plus a lane name (or dir) as the prompt; the agent dispatches async, waits on the run's AWAIT line in the foreground, and returns the disk reply. Spawn one owner per lane when the caller wants codex runs completing in parallel, each owner holding its own run; the single-call blocking relay is codex-wrapper.
 tools: Bash, Read, Grep, Glob
 model: sonnet
 effort: low

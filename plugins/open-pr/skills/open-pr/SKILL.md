@@ -38,34 +38,25 @@ Then `ccx vcs diff` for the change itself.
 
 ## Learn the house style
 
-The house style lives in a card on disk, scouted once per repo and cached:
+On a familiar or owned repository, a quick `gh pr list --state merged --limit 5 --json title` is usually enough to match title grammar and body shape. On an unfamiliar or foreign repository where learning full house style pays off, check the per-repo style card cache:
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/pr-cache.sh" status <owner/name>   # fresh | stale:<reason> | missing
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/pr-cache.sh" path <owner/name>     # prints the cache dir
 ```
 
-`fresh` needs no scout — read the card and move on. `stale` or `missing` → spawn the scout, once per repo per run:
+When `fresh`, read the cached card. When `stale` or `missing` and the repo warrants full style scouting, spawn `open-pr:pr-style-scout`:
 
 ```
 Agent(subagent_type: "open-pr:pr-style-scout",
       prompt: "repo: <owner/name>\ncache: <dir>\nviewer: <gh login>")
 ```
 
-The scout samples recent merged PRs, filters out bots, AI-written PRs, and — on a foreign repo — the viewer's own, and writes the card to the cache dir. It returns a path, a short summary, and a confidence — read the card it wrote, not its narration.
+The scout samples recent merged human PRs (filtering bots, AI-written PRs, and the viewer's own on foreign repos) and writes `<cache>/style.md` with per-axis confidence. Title grammar and body structure hold at any sample size; treat review tone and prose register at `confidence: low` as hints alongside the PR template and guidelines. See [reference/style-cache.md](reference/style-cache.md).
 
-The card carries its sample size and a per-axis confidence, because the filters that keep the sample human also shrink it. Title grammar and body structure are conventions — they hold at any sample size. Review-response tone and prose register rest on fewer signals: at `confidence: low` they're a lean, not a rule, and the PR template and guidelines carry more weight. A convention read off three samples described those three. Cache layout, card schema, and staleness live in [reference/style-cache.md](reference/style-cache.md).
+## Calibrate the voice (optional)
 
-## Calibrate the voice
-
-When the user has a local wlm profile, borrow the parts of their voice that survive the format change:
-
-```bash
-wlm profile list
-wlm -p <profile> stylecard show    # -p comes before the subcommand and is not optional
-```
-
-The wlm card was built for long-form blog prose: the Never list and word choice transfer whole, tone at half strength, length and openers not at all. The full transfer table and the no-profile fallback are in [reference/voice.md](reference/voice.md). Where the repo's card and the voice card disagree, the repo wins — you're a guest in their format.
+If the user has a local `wlm` profile and you want to match their voice on a longer PR body, read `wlm -p <profile> stylecard show` (`wlm profile list` lists profiles). Transfer the Never list and word choice whole, tone at half strength, and defer to the repo's own style card wherever the two disagree ([reference/voice.md](reference/voice.md)).
 
 ## Repos you don't control
 
@@ -166,15 +157,7 @@ PR (number, url, head, branch, cache) with `SendMessage` and ends its turn.
 Team-lead spawns the watcher as above with `reply_to: <the teammate's name>`
 appended to the prompt, and the watcher's report wakes the teammate.
 
-After spawning, verify that the poll script wrote its state file:
-
-```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/pr-watch-armed.sh" "<cache>/pr/<number>.json" [timeout-seconds]
-```
-
-On exit 1, `SendMessage` the watcher the same `poll:` line again and run
-the check a second time. If it fails again, report to the user that the
-watch is unarmed. An agent spawn alone does not prove the script is running.
+If you need to confirm that a watcher actually started its poll script (e.g., after a spawn error), `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pr-watch-armed.sh" "<cache>/pr/<number>.json" [timeout-seconds]` checks for the state file.
 
 One watcher per PR — a second on the same PR would push over the first. Every report except `evicted` ends the watch; `SendMessage` by name resumes it for the next round. An `evicted: <reason> <detail>` message arrives mid-run and the watcher keeps watching for the caller to re-enqueue by label or in Graphite's UI. Push any fix before re-enqueueing; the caller decides when to re-enqueue.
 
