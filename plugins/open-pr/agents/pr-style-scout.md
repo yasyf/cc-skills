@@ -208,6 +208,5 @@ The card is correct when: the frontmatter parses as YAML and `newest_number`
 matches the highest listed PR number; each axis's confidence reflects that
 axis's own sample size; every verbatim example is copied from a surviving PR
 traceable to `sample.pr_numbers`; tier-3 demotions carry their recorded
-reason; and the final message is exactly the four lines above. Verify
-against these before finishing.
+reason; and the final message is exactly the four lines above.
 </success_criteria>

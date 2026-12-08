@@ -301,97 +301,35 @@ def test_go_ci_action_major_matches_v2_config(templates_dir):
 
 
 def test_claude_md_routes_models_not_max_effort(templates_dir):
-    # The blanket "max model/effort" rule was replaced (2026-07) by the Models
-    # routing table; base-conventions.md and the fleet's deployed CLAUDE.md files
-    # carry the same text, and the capt-hook `models` pack enforces it —
-    # regressing would silently fork template from fleet and hooks.
+    # Model routing uses the concise guardrail (default to session model; Fable
+    # and Astra reserved for explicit owner asks; fast tier for incidents only).
     claude = (templates_dir.parents[4] / "plugin" / "guides" / "md" / "claude-rules.md").read_text()
     assert "max model/effort level" not in claude
-    assert "**Models**" in claude
-    assert "| fable-5 | 2 | 9 | 9 |" in claude
-    assert "judge the output, not the price tag" in claude
-    assert "`xhigh` by default" in claude
-    assert "| opus-5 | 4 | 8 | 8 |" in claude
-    assert "when in doubt, opus" in claude
-    assert "when in doubt, fable" not in claude
-    assert "escalation after fable misses the bar" not in claude
-    # Implementation delegates to opus rather than fable editing inline on the
-    # main loop — direct edits are where implementation actually happens (the
-    # capt-hook main-loop nudge enforces the same directive).
-    assert "rather than editing inline on fable" in claude
-    # Sustained hands-on tool-driving and long-horizon agentic runs are opus lanes.
-    assert "hands-on tool-driving" in claude
-    assert "long-horizon agentic driving" in claude
-    # The routing table is its own H2, mirroring the user's global CLAUDE.md.
     assert "\n## Model Routing\n" in claude
-    assert "crosses between opus `xhigh` and gpt-6.1-sol `xhigh` (standard tier)" in claude
-    assert "Fable remains limited to the most sensitive local implementation" in claude
-    assert "Roots run Opus 5.5." in claude
-    assert "A missed attempt alone does not qualify." in claude
-    assert "Select worker models explicitly" in claude
-    assert "An omitted model can inherit the root's model." in claude
-    assert "Long-running worker definitions pin `model: opus`" in claude
-    assert "A spawn naming no `model` runs opus" not in claude
-    # How a lane runs is not what kind of work it is.
-    assert "Spawn convenience is not a routing input" in claude
-    # A bounded N-unit sweep executes a written bar; opus is never its lane.
-    assert "never runs on opus" in claude
-    assert "Select a Fable worker only for the most sensitive local implementation" in claude
-    # Context-window offload routes by task type, never by the fact of delegation.
-    assert "not a routing cue" in claude
-    # v6 2026-07-25 Opus 5 recalibration: bounded decision-light impl returns to
-    # opus-5; the codex lane keeps the N-unit sweep — regressing collapses the lanes.
-    assert "code/diff review" in claude
-    assert "bug diagnosis" in claude
-    assert "Also the default lane for individual bounded, decision-light implementation" in claude
-    assert "the sweep lane: repetitive bounded implementation at scale" in claude
-    assert "sweeps fan out to gpt-6.1-sol" in claude
-    assert "terminal/shell-heavy" in claude
-    assert "ambiguous, exploratory, decision-dense, or large net-new" in claude
-    assert "| fable-5 | 2 | 9 | 9 | Exceptional only: the most sensitive local implementation" in claude
-    assert "synthesis/accept-reject" in claude
-    assert "gemini-4-neon writes long-form copy" in claude
-    assert "security review/audit" in claude
-    assert "verification of security-sensitive code" in claude
-    assert "the most sensitive local implementation" in claude
-    assert "very sensitive or error-prone implementation" not in claude
-    assert "count as same-tier" in claude
-    assert "| gpt-6.1-sol | 5 | 8 | 7 |" in claude
-    assert "| gpt-6-astra | 3 | 9 | 9 | Exceptional only" in claude
-    assert "runs only in incident" in claude
-    assert "gpt-5.6-luna" in claude
-    assert "recon lane" in claude
-    assert "net-new code stay on opus" in claude
-    assert "fable if crucial" not in claude
-    assert "fable if the surface is very crucial" not in claude
-    assert "ultra execution mode" in claude
-    assert "is not a retry rung" in claude
+    assert "Default to the session model" in claude
+    assert "Reserve Fable and Astra for explicit owner asks" in claude
+    assert "never a default or fallback" in claude
+    assert "active or urgent incidents only" in claude
+    assert "no mandatory delegation or verification tiers" in claude
+    assert "Set `model` explicitly on long-running worker definitions" in claude
+    assert "Quarantine dual-use security content" in claude
     assert "gpt-5.5" not in claude
     conventions = (templates_dir.parent / "reference" / "base-conventions.md").read_text()
-    assert "security review/audit" in conventions
-    assert "verification of" in conventions and "security-sensitive code" in conventions
-    assert "gpt-6.1-sol via the codex skill on the standard tier" in conventions
-    assert "recon lane" in conventions
+    assert "## Model Routing" in conventions
+    assert "reserve Fable and Astra for explicit owner asks" in conventions
     assert "gpt-5.5" not in conventions
     codex_skill = (templates_dir.parents[3] / "codex" / "skills" / "codex" / "SKILL.md").read_text()
-    assert "security review/audit" in codex_skill
-    assert "verification of security-sensitive code" in codex_skill
-    assert "recon lane" in codex_skill
+    assert "codex-ask" in codex_skill
     assert "gpt-5.5" not in codex_skill
-    # The writing-plans "model and effort per phase" clause moved into the cc-guides
-    # writing-plans fragment (rendered into AGENTS.md downstream) and is pinned there.
 
 
 def test_claude_md_check_back_on_the_unexpected(templates_dir):
-    # 2026-07: delegated agents must not improvise when the unexpected changes the
-    # task's shape — they stop and return findings + 2-4 options for the fable
-    # orchestrator to pick; the decision never routes to a cheaper model. Transient
-    # failures stay autonomous (AGENTS.md § General Rules), so the carve-out phrase
-    # must survive too. base-conventions.md and the codex skill carry the same
-    # contract; regressing any copy forks template from fleet.
+    # Delegated agents stop on task-shape surprises and return findings plus
+    # concrete options rather than improvising a detour; transient failures stay
+    # autonomous.
     claude = (templates_dir.parents[4] / "plugin" / "guides" / "md" / "claude-rules.md").read_text()
     assert "**Check back on the unexpected.**" in claude
-    assert "findings plus 2-4 concrete options" in claude
+    assert "findings plus 2–4 concrete options" in claude
     assert "stay autonomous" in claude
     conventions = (templates_dir.parent / "reference" / "base-conventions.md").read_text()
     assert "the unexpected checks back" in conventions
@@ -1761,14 +1699,13 @@ def test_codex_ask_await_generation_recheck(templates_dir, tmp_path):
 
 
 def test_claude_md_disk_truth_fragment(templates_dir):
-    # The fleet fragment carries the disk-truth doctrine + the collect/schema
-    # surface; base-conventions carries the delegated-results verify clause.
+    # The fleet fragment carries the disk-truth doctrine and points at the codex
+    # skill for codex-ask mechanics; base-conventions mirrors it.
     claude = (templates_dir.parents[4] / "plugin" / "guides" / "md" / "claude-rules.md").read_text()
-    assert "the disk is the record" in claude
-    assert "codex-ask --collect" in claude
-    assert "codex-ask --schema" in claude
+    assert "**Disk is the record.**" in claude
+    assert "codex-ask" in claude
     conventions = (templates_dir.parent / "reference" / "base-conventions.md").read_text()
-    assert "codex-ask --collect" in conventions
+    assert "disk is the record" in conventions
 
 
 # --- release: pypi caller -> shared reusable workflow ---

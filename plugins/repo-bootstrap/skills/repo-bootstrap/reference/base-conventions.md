@@ -43,83 +43,35 @@ The single canonical agent-conventions doc. Section by section:
   each, what *lives* there, not what it's named (`captain_hook/  # The package —
   events, conditions, primitives, transcript, CLI`). Keep `AGENTS.md` and
   `README.md` entries. Update this tree whenever directories move.
-- **Ask Before Assuming.** Keep verbatim. Behavior contract: ambiguity → propose
-  2-4 options or list assumptions; never guess.
-- **Code Review Response (Plan Re-Entry).** Keep verbatim, including the
-  "Plan follow-up questions" subsection. It encodes the full review-feedback
-  protocol: delegate cite-gathering to an `Explore` subagent, draft a plan (not
-  edits), inline every comment verbatim with anchors, cluster >5 comments into
-  themes, end with a `# | file:line | verbatim | cluster` mapping table, and never
-  implement before `ExitPlanMode`.
-- **Parallelize Independent Work.** Keep verbatim. Stance: cheap independent
-  reads, greps, outlines, network calls, and source edits in separate worktrees
-  or lanes batch and fan out; a single message with independent tool calls
-  comes first. Local builds, test suites, repo-wide scans or indexing,
-  benchmarks, and similar compiler- or IO-heavy jobs share a host budget: one
-  local job at a time across a root coordinator and every descendant lane,
-  including workers and nested coordinators, with the root coordinator recording
-  who holds the slot, and at most two compiler or test workers on the host at
-  once. Right before starting one, check load average against core count, idle
-  CPU, and free memory; when the host is saturated, defer every optional job and
-  let CI grade the work; a necessary local reproduction waits for real headroom.
-  CI grades tests; run a suite locally only to reproduce a red CI run or for a
-  check no pipeline grades. Use no timed retry loops around git or stack writes
-  and no separate fetch, rebase, or restack before a ship or submit that already
-  does it; read a refusal and retry only when its cause changes. Queue
-  resource-intensive lanes when budget is unavailable and continue cheap work;
-  waiting on host budget is correct scheduling. Never stop, restart, suspend,
-  signal, or reprioritize existing sessions, their processes, or anyone else's
-  jobs to free capacity; lower priority (`nice`, background QoS) applies only
-  to disposable local jobs you create yourself in this task. Dispatch ladder,
-  cheapest first: batch independent tool calls in one
-  message, parallel subagent calls for ad-hoc investigations, dynamic workflow as
-  the default for substantive multi-step work (detailed in CLAUDE.md § Plan
-  Execution & Orchestration), `TeamCreate` for long-running peers; the
-  single-step exception still routes through one subagent call.
-- **Writing Plans.** Keep verbatim. The five-part plan shape (Context, Approach,
-  Potential Pitfalls, Workflow Plan, Verification). The Workflow Plan part is
-  required in every plan — a `Phase | Shape | Agents | Blocks on | Verification`
-  table whose `Blocks on` edges form the dependency graph whose ready rows run
-  concurrently within the host budget, speculative lanes as their own
-  `(speculative)` rows, or one
-  line saying everything stays at the main-agent level; a plan without it is
-  incomplete.
+- **Ask Before Assuming.** Imported from `cc-skills:ask-before-assuming`. Ask early only on genuine ambiguity whose readings lead to materially different work (2–4 concrete options with a recommendation); make routine judgment calls yourself.
+- **Code Review Response (Plan Re-Entry).** Imported from `cc-skills:code-review-response`. When review feedback re-enters plan mode, draft a plan (no edits until approved) that reproduces every comment verbatim with anchors, covers sibling call sites, clusters when many, and ends with a mapping table; answer plan questions conversationally and confirm choices before editing the plan.
+- **Parallelize Independent Work.** Imported from `cc-skills:parallelize`. Batch independent read, search, and edit calls in one message; delegate genuinely independent, context-isolated work when it pays off; let CI grade tests, avoid piling multiple heavy local builds at once, and never stop or signal other sessions.
+- **Writing Plans.** Imported from `cc-skills:writing-plans`. Concise shape grounded in code actually read: Context, Approach, Potential Pitfalls, conditional Workflow Plan (only when work fans out across parallel lanes), and Verification.
 - **Compact Context (ccx).** The `cc-skills:ccx` import in every layer's
   `AGENTS.md` layout, composed by `cc-guides render` (the fragment body lives upstream
-  in `cc-skills` `plugin/guides/md/ccx.md`) where the old per-project `## Code Search` section
-  used to sit. It makes `cc-context` — the `ccx` CLI and its
-  MCP tools — the default for reading/searching/reviewing code, because it returns
-  token-bounded output and the `ccx` capt-hook guard pack blocks the token-heavy
-  primitives. The ladder: `ccx repo overview` (orient), `ccx code search` (intent,
-  native in-process engine), `ccx code symbol`/`grok` (a named symbol), `ccx code grep`
-  (literal), `ccx repo find` (list files), `ccx code outline` + `ccx code read
-  --section` (read), `ccx code edit` (hash-verified write), `ccx vcs diff`/`show`/
-  `history` (review changes, one commit, a file's evolution), `ccx repo locate`
-  (find a repo/module/package on disk), `ccx vcs ship` (commit + push + watch CI),
-  `ccx exec` (compose/post-process), `ccx format` (re-encode JSON output). The MCP
-  covers the query surface (entries 1–8) plus exec and format (as `BashFormat`) —
-  **not** `ccx vcs ship`/`show`/`history` or `ccx repo locate`, which are CLI-only.
-  Durable prose cites code as `path:line#hash`; ccx re-anchors the cite by content
-  even after the file drifts. LSP for exhaustive/structural answers, `Grep`/`Glob`
-  only for literal content in non-source files. The facade ships inside the
-  `cc-context@cc-context` plugin enabled in `.claude/settings.json`, **not** a per-project
-  `.mcp.json` server — and the same plugin ships the `ccx` guard pack, so
-  the `ccx` heading and the `cc-context@cc-context` plugin are the cross-reference invariant,
-  not `.mcp.json`. The fragment body is owned by `cc-skills`; change it there, not here.
+  in `cc-skills` `plugin/guides/md/ccx.md`). It makes `cc-context` — the `ccx` CLI and its
+  MCP tools — the first stop for targeted code, VCS, and web reads, keeping detailed flags
+  and workflows in the `ccx` skill. Durable prose cites code as `path:line#hash`. Use LSP
+  and direct file verification for exhaustive structural sets, and `Grep`/`Glob` directly
+  for non-source files. The facade ships inside the `cc-context@cc-context` plugin enabled
+  in `.claude/settings.json`, **not** a per-project `.mcp.json` server. The fragment body
+  is owned by `cc-skills`; change it there, not here.
 - **Style.** Exactly `@STYLEGUIDE.md` under `## Style` — an embed, not a link.
   Don't duplicate style rules into AGENTS.md.
 - **General Rules.** Bold-bullet block: each rule is `**Name.** One or two
   sentences.` Keep the stock rules (Minimal changes; Match surrounding code; No
   defensive coding; Search before writing; Code stewardship; Observe, don't
-  infer; Don't use external failures as an excuse to stop; Mechanical linting;
-  Writing docs; Version control; Watch CI after every push). The **Version
-  control** and **Watch CI** rules ship as the `cc-skills:version-control` import
-  in every layer's AGENTS.md layout, composed by `cc-guides render` (jj-preferred;
-  watch CI with `gh run watch` after every push). The **Testing** rule carries a `TODO(bootstrap)`: fill in where the suite
-  lives and the exact command (captain-hook: "The suite lives in `tests/`; run it
-  with `uv run pytest`"). Add project-specific rules in the same format — e.g.
-  captain-hook adds a **Docs** rule ("Any public API change must keep the
-  gd-build docs build green") and a **Releases** rule.
+  infer; Don't use external failures as an excuse to stop; Reproduce before
+  fixing; Don't contort code to satisfy a checker; Mechanical linting; Writing
+  docs; Version control; Watch CI after every push). The **Version control**
+  and **Watch CI** rules ship as the `cc-skills:version-control` import in
+  every layer's AGENTS.md layout, composed by `cc-guides render` (atomic commits,
+  `jj`/`ccx vcs ship`, native GitHub stacks preferred, watch CI and fix
+  mechanical failures forward). The **Testing** rule carries a `TODO(bootstrap)`:
+  fill in where the suite lives and the exact command (captain-hook: "The suite
+  lives in `tests/`; run it with `uv run pytest`"). Add project-specific rules
+  in the same format — e.g. captain-hook adds a **Docs** rule ("Any public API
+  change must keep the gd-build docs build green") and a **Releases** rule.
 
 ## CLAUDE.md
 
@@ -129,72 +81,26 @@ AGENTS.md stays the single, tool-agnostic source of conventions) followed by a s
 **Claude-only** block — guidance that names Claude-specific tools and so doesn't belong in the
 shared AGENTS.md:
 
-- `## Claude-Specific Rules` — one bullet mandating `AskUserQuestion` for the clarifying
-  questions AGENTS.md § Ask Before Assuming calls for (concrete picks beat inline prose).
+- `## Claude-Specific Rules` — one bullet using `AskUserQuestion` for clarifying
+  questions with concrete picks (up to 4 batched).
 - `## Task Tracking` — the `pending → in_progress → completed` flow via `TaskCreate`/
   `TaskUpdate`; cited by the `tasks.py` Stop gate (keep the heading in sync with that hook).
-- `## Plan Execution & Orchestration` — keep verbatim. The session-level orchestrator
-  contract: substantive work runs as dynamic workflows (`Workflow` tool, standing
-  authorization) with ready lanes running concurrently within the shared host
-  budget, phases sequence only on a consumed output, and any
-  pending gate with a concrete candidate in hand may get a worktree-isolated
-  speculative lane that a confirming verdict lands and a refuting one discards;
-  a speculative lane that needs a build or test draws on the same host budget
-  and waits for it;
-  only trivial edits, single reads, and single targeted lookups stay
-  at the main-agent level, and routine docs/prose edits skip dynamic workflows and
-  adversarial verify while keeping Models-table routing and the `## Workflow Plan`
-  line; dual-use security payloads (exploit code, vuln PoCs, malware analysis) are
-  quarantined in isolated subagents, teammates, or workflow lanes — never the
-  root orchestrator's context, which a model's dual-use screening would otherwise
-  downgrade for the rest of the session; the unexpected checks back — a
-  delegated agent hitting a task-shape surprise (scope change, invalidated
-  assumption, task not as described) stops and returns findings plus 2-4
-  options for the orchestrator to pick, never improvising a detour or punting
-  the decision to a cheaper model (transient failures stay autonomous);
-  delegated results verify against the disk record and the lane-scoped tree
-  diff, never the agent's narration — a failed codex lane gets a
-  `codex-ask --collect` check before any redo; every plan's `## Workflow Plan`
-  table names each phase's model, effort, and `Blocks on` dependency
-  (AGENTS.md § Writing Plans).
-- `## Model Routing` — a sibling H2, keep verbatim. Delegated agents are
-  routed by the **Models** table — opus-5 by default — `xhigh`, or `high`
-  for bounded decision-light changes (when in doubt, opus; roots run Opus
-  5.5; the implementation lane at every horizon — ambiguous, large-refactor,
-  or decision-dense implementation delegates here rather than editing inline
-  on fable, and individual bounded decision-light changes land here too
-  since Opus 5 — which also carries orchestration, design review, hard
-  planning, long-horizon agentic driving, sustained hands-on tool-driving,
-  review-findings synthesis, and its own commit messages and PR titles and
-  bodies; long-form copy goes to gemini-4-argon via `gemini -m gemini-4-argon --skip-trust -p`);
-  fable-5 is exceptional only, for the most sensitive local implementation,
-  reached as a typed subagent and never by editing inline; the recon lane
-  defaults to gpt-5.6-luna at xhigh with sonnet-5 the carve-out
-  (Claude-only surfaces, >300K-token sweeps, unrecoverable-miss work, and
-  Claude-side sweep mechanics; never haiku except single-fact mechanical
-  steps); gpt-6.1-sol via the codex skill on the standard tier for
-  code/diff review, security review/audit and verification of
-  security-sensitive code (auth, input validation, crypto, secrets —
-  implementing it stays on opus), bug diagnosis, repetitive bounded sweeps
-  at scale and terminal-heavy execution (individual bounded changes default
-  to opus-5; large net-new code stays on opus), second opinions, imagegen,
-  and rote throwaway work, and never prose (gpt-5.6-luna sanctioned for the
-  rote/bulk lane and carries the recon lane at xhigh; from workflow routing
-  stages: the `codex:codex-wrapper` agent; `Skill(codex)` works
-  everywhere); fast mode (Claude fast mode, codex `service_tier=fast`) runs
-  only in incident lanes, gpt-6.1-sol on the fast tier with a Claude Opus 5.5
-  fast-mode fallback; gpt-6-astra is exceptional only, when the owner names
-  it; defaults, not limits — a lane reaches fable only when it is the most
-  sensitive local implementation, and an implementation miss crosses models
-  first (opus ↔ sol at xhigh); spawn convenience is never a routing input,
-  subagents naming no model run opus and never inherit fable; bounded N-unit
-  sweeps execute a written bar and never run on opus; effort `xhigh` by
-  default (fable's sensitive-implementation carve-out and opus-5 bounded
-  decision-light implementation may run `high`), `max` only after xhigh
-  falls short; verification at same-or-higher tier with table-routed
-  gpt-6.1-sol lanes counting as same-tier.
+- `## Durable Records (cc-notes)` — route durable knowledge through `cc-notes`
+  (MCP first, CLI fallback), never loose `*-memo.md` files committed in the tree.
+- `## Orchestration & Safety` — quarantine dual-use security payloads outside the
+  root orchestrator's context; the unexpected checks back (a delegated agent
+  hitting a task-shape change stops and returns findings plus 2–4 concrete
+  options, while transient failures stay autonomous); disk is the record for
+  delegated work and fan-outs (`codex-ask` mechanics live in the `codex` skill;
+  `codex` edits, Claude ships).
+- `## Model Routing` — crisp 5-line guardrail: default to the session model and
+  effort; reserve Fable and Astra for explicit owner asks (Fable only for the
+  most sensitive local implementation, never a default or fallback); fast tier
+  (`service_tier=fast` / Claude fast mode) for active or urgent incidents only;
+  delegate cross-model when genuinely useful (no mandatory delegation or
+  verification tiers); set `model` explicitly on long-running worker definitions.
 
-Keep all three terse. Anything tool-agnostic still belongs in AGENTS.md, not here.
+Keep all sections terse. Anything tool-agnostic still belongs in AGENTS.md, not here.
 
 ## STYLEGUIDE.md
 
