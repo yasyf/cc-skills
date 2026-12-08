@@ -1,6 +1,6 @@
 {
   "name": "repo-bootstrap",
-  "version": "0.61.82",
+  "version": "0.61.83",
   "description": "Bootstrap new projects and repos with opinionated base conventions plus Python, Go, and Swift (SPM package/CLI or Xcode app) layers, and opt-in docs/release/branding features.",
   "author": {
     "name": "Yasyf Mohamedali"

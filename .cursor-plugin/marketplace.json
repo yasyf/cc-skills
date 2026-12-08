@@ -23,19 +23,19 @@
       "name": "repo-bootstrap",
       "source": "plugins/repo-bootstrap",
       "description": "Bootstrap new projects and repos with base conventions plus opinionated Python, Go, and Swift layers (SPM package/CLI or Xcode app), each with opt-in docs/release features.",
-      "version": "0.61.82"
+      "version": "0.61.83"
     },
     {
       "name": "llm-prompts",
       "source": "plugins/llm-prompts",
       "description": "Guidance for writing effective LLM prompts and agent instructions, with current per-provider model notes.",
-      "version": "0.1.2"
+      "version": "0.1.3"
     },
     {
       "name": "writing-docs",
       "source": "plugins/writing-docs",
       "description": "Apply Diataxis modes, a technical-builder voice, the canonical README skeleton (one live install path, install-to-quickstart coherence, no internals), and a slop-cop prose-lint pass when writing project documentation, READMEs, tutorials, how-tos, or reference.",
-      "version": "0.7.7"
+      "version": "0.7.8"
     },
     {
       "name": "gen-image",
@@ -95,7 +95,7 @@
       "name": "long-running",
       "source": "plugins/long-running",
       "description": "Run a long drive across coordinated sessions (communicator, coordinator, meta) on local setups, or via Cursor Projects (SendToAgent, ListTrackedTasks, cursor-subscriptions) on Cloud Agents.",
-      "version": "1.0.1736"
+      "version": "1.0.1737"
     },
     {
       "name": "live-dashboard",
@@ -107,13 +107,13 @@
       "name": "open-pr",
       "source": "plugins/open-pr",
       "description": "Open a PR in the repo's own voice — guidelines and template from ccx, house style scouted from recent human-authored merged PRs, OSS politeness and standards pass, shipped via ccx vcs ship (or ManagePullRequest + cursor-subscriptions on Cursor Cloud Agents).",
-      "version": "0.6.22"
+      "version": "0.6.23"
     },
     {
       "name": "plans",
       "source": "plugins/plans",
       "description": "Write a plan in plan mode with code-grounded fix steps and a workflow table, and answer a code review that re-enters plan mode with every comment carried verbatim.",
-      "version": "0.1.2"
+      "version": "0.1.3"
     }
   ]
 }
