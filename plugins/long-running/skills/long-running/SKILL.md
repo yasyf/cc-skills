@@ -5,7 +5,7 @@ description: Use when work will outlive one context window, spans several PRs or
 
 # Long-running drives
 
-A drive is three Claude Code sessions, the communicator, coordinator and meta session, and their jobs. The top coordinator and the designer run Fable 5.2 (`claude-fable-5-2`); every other session runs Opus 5.5 (`claude-opus-5-5`) advised by Fable (`start`), and every other agent Opus, Sonnet only for a one-fact lookup and for the mechanical jobs `jobs` names.
+A drive is three Claude Code sessions — communicator, coordinator, meta — and their jobs. Sessions default to the configured session model (`start`), reserving Fable for explicit owner asks and routing mechanical jobs to lighter tiers where `jobs` names them.
 
 The communicator is the only session he talks to, and it answers him itself. It reads his message against the whole thread, posts the answer with `say`, and gives a long read to a background Explore or Sonnet subagent so his next message never waits. A `POST` report, and the watch's `ANSWER THIS:` note on a record to post or a message of his unanswered for 10 minutes, are the communicator's to post (`communicator`). He reads only Slack, and no session has AskUserQuestion.
 
@@ -25,7 +25,7 @@ Every session and job of a drive is a frontier model, trusted to use its judgmen
 
 ## The limits
 
-- **Dangerous changes wait for him.** A change the repository's root `AGENTS.md` calls dangerous (a migration, a backfill, a delete of user data, a storage, consistency or write path, a builtin, the parser, checker or VM, the runtime API), and a production release carrying one, merges or releases only while he is present: his word or tap in the last 15 minutes. A rollback, and a hotfix changing nothing dangerous, run without him (`incidents`).
+- **Dangerous changes wait for his Approve.** A change the repository's root `AGENTS.md` calls dangerous (a migration, a backfill, a delete of user data, a storage, consistency or write path, a builtin, the parser, checker or VM, the runtime API), and a production release carrying one, waits for his Approve tap or word, never for him to be present. A rollback, and a hotfix changing nothing dangerous, run without him (`incidents`).
 - **Customer data stays off this Mac.** Read it only through the repository's team-data route.
 - **Other sessions are not yours.** Never stop, signal, suspend or close a session, Orca, a terminal host or anything you did not start.
 - **Scan FDE impact first.** Before changing what forward-deployed engineers' or customers' code can observe, run the scan and put what it finds in the PR body (`landing`).
@@ -69,6 +69,7 @@ Two more things are his because the machine works that way: a PR of the guarded 
 | `coordinator` | you are the coordinator |
 | `meta` | you are the meta session or hold drive tooling |
 | `jobs` | starting, resuming or ending a job |
+| `builder` | builder details: proof, PR body, tooling, releases, Sprites, waits, returns, ASK cards |
 | `scope` | what goes on a card |
 | `design` | a part has a tricky design |
 | `pages` | you build a page |
