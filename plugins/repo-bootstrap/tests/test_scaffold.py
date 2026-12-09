@@ -62,10 +62,10 @@ def test_postrelease_workflows_dispatch_exact_commit():
         release = (root / ".github/workflows" / name).read_text()
         assert "actions: write" in release
         assert 'echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"' in release
-        assert "for workflow in codex-ci.yml guides.yml" in release
+        assert "actions/workflows/codex-ci.yml/dispatches" in release
         assert "X-GitHub-Api-Version: 2026-03-10" in release
-        assert "gh run watch" in release
-        assert 'wait "$pid" || status=1' in release
+        assert "gh run watch" not in release, f"{name} must not hold a runner watching the run it dispatched"
+        assert "guides.yml" not in release, f"{name}'s commit moves no guide input, so it dispatches no Guides render"
 
 
 def dests(layer, var_pairs, *, extras=None, features=None, secondary_layer=None):

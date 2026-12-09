@@ -189,3 +189,15 @@ def test_guides_pull_request_paths_cover_every_ci_owned_file():
     owned = [*tomllib.loads(LOCK.read_text())["artifacts"], str(LOCK.relative_to(REPO_ROOT))]
     missing = [f for f in owned if f not in paths and not any(p.endswith("/**") and f.startswith(p[:-2]) for p in paths)]
     assert not missing, f"cc-guides pr-check fails a PR that edits {missing}, so guides.yml must run on it: add each to its pull_request paths"
+
+
+def test_guides_push_paths_cover_every_guide_input():
+    workflow = GUIDES_WORKFLOW.read_text()
+    push = re.search(r"^  push:\n    branches: .+\n    paths:\n((?:      - .+\n)+)", workflow, re.M)
+    pull = re.search(r"^  pull_request:\n(?:    branches: .+\n)?    paths:\n((?:      - .+\n)+)", workflow, re.M)
+    assert push and pull, "guides.yml must filter push and pull_request by paths"
+    push_paths = set(re.findall(r'- "(.+)"', push[1]))
+    guides = tomllib.loads((REPO_ROOT / ".claude" / "cc-guides.toml").read_text())["guides"]
+    needed = {*re.findall(r'- "(.+)"', pull[1]), ".claude/cc-guides.toml", f"{guides}/**"}
+    missing = sorted(needed - push_paths)
+    assert not missing, f"a push touching {missing} must re-render, so add each to guides.yml's push paths"

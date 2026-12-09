@@ -1,12 +1,18 @@
 name: codex release cache
 
+# A macOS warm of every release target. The release restores the newest warm by
+# key prefix, so it needs a fresh one only when the toolchain or dependencies
+# move, plus a weekly refresh so the cache never ages out (7 days unread).
 on:
   push:
     branches: [main]
     paths:
       - ".github/workflows/codex-release-cache.yml"
       - ".goreleaser.yaml"
-      - "plugins/codex/**"
+      - "plugins/codex/go.mod"
+      - "plugins/codex/go.sum"
+  schedule:
+    - cron: "17 9 * * 1"
   workflow_dispatch:
 
 permissions:
