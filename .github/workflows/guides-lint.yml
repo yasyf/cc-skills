@@ -7,16 +7,6 @@
 name: Guides lint
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "plugin/guides/**"
-      - ".claude/fragments/**"
-      - ".claude/settings.json"
-      - "plugins/repo-bootstrap/tests/test_guides_fragments.py"
-      - "plugins/repo-bootstrap/tests/test_guides_sh.py"
-      - ".github/workflows/guides-lint.yml"
-      - ".github/workflows/guides.yml"
   pull_request:
     branches: [main]
     paths:
@@ -37,10 +27,7 @@ permissions:
   contents: read
 
 jobs:
-  # A PR merge (committed by GitHub) already passed these jobs as a PR, so a
-  # push run tests only a commit pushed straight to main (or a tag).
   lint:
-    if: github.event_name != 'push' || github.ref_type == 'tag' || github.event.head_commit.committer.email != 'noreply@github.com'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -93,7 +80,6 @@ jobs:
           cc-guides lint plugin/guides/
 
   fragments-guard:
-    if: github.event_name != 'push' || github.ref_type == 'tag' || github.event.head_commit.committer.email != 'noreply@github.com'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     env:

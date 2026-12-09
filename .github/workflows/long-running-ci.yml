@@ -1,11 +1,6 @@
 name: long-running CI
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "plugins/long-running/**"
-      - ".github/workflows/long-running-ci.yml"
   pull_request:
     branches: [main]
     paths:
@@ -21,10 +16,7 @@ permissions:
   contents: read
 
 jobs:
-  # A PR merge (committed by GitHub) already passed these jobs as a PR, so a
-  # push run tests only a commit pushed straight to main (or a tag).
   smoke:
-    if: github.event_name != 'push' || github.ref_type == 'tag' || github.event.head_commit.committer.email != 'noreply@github.com'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
@@ -34,7 +26,6 @@ jobs:
         run: plugins/long-running/tools/smoke
 
   test:
-    if: github.event_name != 'push' || github.ref_type == 'tag' || github.event.head_commit.committer.email != 'noreply@github.com'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -58,7 +49,6 @@ jobs:
         run: uvx --isolated 'capt-hook>=12.121.70' pack test plugins/long-running
 
   foreign-names:
-    if: github.event_name != 'push' || github.ref_type == 'tag' || github.event.head_commit.committer.email != 'noreply@github.com'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:

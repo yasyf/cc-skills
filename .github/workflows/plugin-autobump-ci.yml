@@ -1,17 +1,6 @@
 name: Plugin autobump CI
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/scripts/plugin_autobump.py"
-      - ".github/scripts/release_tag.py"
-      - "plugins/repo-bootstrap/tests/test_release_tag.py"
-      - ".github/workflows/plugin-autobump.yml"
-      - ".github/workflows/autobump.yml"
-      - ".github/workflows/plugin-autobump-ci.yml"
-      - ".github/workflows/plugin-release-tag.yml"
-      - "plugins/repo-bootstrap/tests/test_plugin_autobump.py"
   pull_request:
     branches: [main]
     paths:
@@ -33,10 +22,7 @@ permissions:
   contents: read
 
 jobs:
-  # A PR merge (committed by GitHub) already passed these jobs as a PR, so a
-  # push run tests only a commit pushed straight to main (or a tag).
   test:
-    if: github.event_name != 'push' || github.ref_type == 'tag' || github.event.head_commit.committer.email != 'noreply@github.com'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     env:

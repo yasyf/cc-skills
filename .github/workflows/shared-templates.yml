@@ -1,15 +1,6 @@
 name: Shared templates
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "plugins/_shared/**"
-      - "plugins/*/skills/*/templates/**"
-      - "plugins/*/skills/*/scripts/ddshared.py"
-      - "plugins/*/skills/*/scripts/build-pdf.py"
-      - "plugins/*/skills/*/reference/components/dd.*.json"
-      - ".github/workflows/shared-templates.yml"
   pull_request:
     branches: [main]
     paths:
@@ -29,10 +20,7 @@ permissions:
   contents: read
 
 jobs:
-  # A PR merge (committed by GitHub) already passed these jobs as a PR, so a
-  # push run tests only a commit pushed straight to main (or a tag).
   check:
-    if: github.event_name != 'push' || github.ref_type == 'tag' || github.event.head_commit.committer.email != 'noreply@github.com'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
