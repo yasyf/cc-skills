@@ -75,6 +75,36 @@ CODEX_RELEASE_TAG = """jobs:
       release-workflow: codex-release.yml
       paths: "plugins/codex/*.go :(exclude)plugins/codex/*_test.go"
 """
+BATCHED_RELEASE_TAG = """name: Release tag
+
+on:
+  schedule:
+    - cron: "37 * * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        type: boolean
+        default: false
+
+jobs:
+  gate:
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[release]')
+    runs-on: ubuntu-latest
+  release:
+    needs: gate
+    if: needs.gate.outputs.release == 'true'
+    uses: yasyf/cc-skills/.github/workflows/plugin-release-tag.yml@34d4d1a89893784d5560882a5b43c1fea9db80d0
+    with:
+      release-workflow: release.yml
+      batched: true # schedule and dispatch runs tag too
+      dry-run: ${{ inputs.dry_run || false }}
+      paths: |
+        internal
+        go.mod
+"""
+DISPATCH_RELEASE = ["gh", "workflow", "run", "release-tag.yml", "--repo", INBOX, "--ref", "main"]
 SENT = {"ok": True, "result": {"send": {"accepted": True}}}
 SEEDED_UPDATE = "2026-11-08T10:00:00.000Z"
 UPDATED = "2026-11-09T10:00:00.000Z"
@@ -715,6 +745,94 @@ def test_a_manifest_fix_where_the_manifest_is_a_release_path_waits_for_the_relea
     monkeypatch.setattr(install, "sleep", release_next)
     install.await_release(str(tmp_path / "clone"), INBOX, "cc-inbox", merge, install.clock() + 120, 120)
     assert len(released) == 1
+
+
+@pytest.mark.parametrize(
+    ("workflow", "batched"),
+    [
+        (BATCHED_RELEASE_TAG, [True]),
+        (BATCHED_RELEASE_TAG.replace("  workflow_dispatch:\n    inputs:\n      dry_run:\n        type: boolean\n        default: false\n", ""), [False]),
+        ("on: [schedule, workflow_dispatch]\n\njobs:" + BATCHED_RELEASE_TAG.split("\njobs:", 1)[1], [True]),
+        (BATCHED_RELEASE_TAG.replace("batched: true", "batched: false"), [False]),
+        (RELEASE_TAG, [False]),
+        (CC_SLACK_AUTOBUMP, [False]),
+    ],
+    ids=["batched with a dispatch", "batched with no dispatch", "an inline trigger list", "batched off", "per-push", "no inputs but dry-run"],
+)
+def test_a_release_tag_job_is_batched_when_it_passes_batched_true_in_a_workflow_run_on_workflow_dispatch(workflow: str, batched: list[bool]) -> None:
+    assert install.release_tag_batched(workflow) == batched
+
+
+def batched_merge(origin: Path, workflow: str) -> str:
+    commit_files(origin, "Ship the release tag workflow", {RELEASE_TAG_WORKFLOW: workflow})
+    tag_release(origin, "0.54.27")
+    merge_release(origin, "0.54.27")
+    return commit_files(origin, "Fix: cci grep prints its cut line once (#565)", {"internal/grep.go": "package grep\n\nfunc cut() {}"})
+
+
+def release_on_second_wait(origin: Path, monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    waits: list[float] = []
+
+    def release_late(seconds: float) -> None:
+        waits.append(seconds)
+        if len(waits) == 2:
+            tag_release(origin, "0.54.28")
+            merge_release(origin, "0.54.28")
+
+    monkeypatch.setattr(install, "sleep", release_late)
+    return waits
+
+
+def test_a_merge_a_batched_workflow_releases_dispatches_it_once_and_waits_for_the_release(
+    inbox: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    merge = batched_merge(inbox, BATCHED_RELEASE_TAG)
+    waits = release_on_second_wait(inbox, monkeypatch)
+    dispatches: list[list[str]] = []
+    monkeypatch.setattr(install.github, "run", lambda cmd, **options: dispatches.append(cmd) or "")
+    assert install.await_release(str(tmp_path / "clone"), INBOX, "cc-inbox", merge, install.clock() + 120, 120)[1] == "plugin"
+    assert (dispatches, len(waits)) == ([DISPATCH_RELEASE], 2)
+    assert capsys.readouterr().err.splitlines()[0] == f"drive install: dispatched release-tag.yml on {INBOX}'s main to release {merge[:12]} now rather than on its scheduled run"
+
+
+def test_a_merge_a_per_push_workflow_releases_dispatches_nothing(inbox: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    merge = batched_merge(inbox, RELEASE_TAG)
+    release_on_second_wait(inbox, monkeypatch)
+    monkeypatch.setattr(install.github, "run", lambda cmd, **options: pytest.fail(f"ran {cmd} for a workflow that releases each push"))
+    install.await_release(str(tmp_path / "clone"), INBOX, "cc-inbox", merge, install.clock() + 120, 120)
+    assert "dispatch" not in capsys.readouterr().err
+
+
+def test_a_dispatch_that_fails_is_said_and_the_wait_goes_on_until_the_scheduled_release(
+    inbox: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    merge = batched_merge(inbox, BATCHED_RELEASE_TAG)
+    waits = release_on_second_wait(inbox, monkeypatch)
+    dispatches: list[list[str]] = []
+
+    def refused(cmd: list[str], **options: object) -> str:
+        dispatches.append(cmd)
+        raise install.github.GithubError("HTTP 403: Resource not accessible by integration")
+
+    monkeypatch.setattr(install.github, "run", refused)
+    install.await_release(str(tmp_path / "clone"), INBOX, "cc-inbox", merge, install.clock() + 120, 120)
+    assert (dispatches, len(waits)) == ([DISPATCH_RELEASE], 2)
+    assert capsys.readouterr().err.splitlines()[0] == (
+        f"drive install: could not dispatch release-tag.yml on {INBOX}, so the release holding {merge[:12]} waits for its scheduled run: HTTP 403: Resource not accessible by integration"
+    )
+
+
+def test_a_merge_changing_no_path_a_batched_workflow_releases_from_dispatches_nothing_and_owes_no_install(
+    inbox: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    commit_files(inbox, "Ship the release tag workflow", {RELEASE_TAG_WORKFLOW: BATCHED_RELEASE_TAG})
+    tag_release(inbox, "0.54.27")
+    merge_release(inbox, "0.54.27")
+    merge = commit_files(inbox, "Docs: name the channel's launcher", {"AGENTS.md": "The channel runs the plugin's own cci."})
+    monkeypatch.setattr(install.github, "run", lambda cmd, **options: pytest.fail(f"ran {cmd} for a merge no release carries"))
+    monkeypatch.setattr(install, "sleep", lambda seconds: pytest.fail("waited for a release no workflow cuts"))
+    assert install.main("cc-inbox@cc-inbox", merge, INBOX, 120, None) == 0
+    assert capsys.readouterr().out.splitlines()[0].startswith("no release: no commit from v0.54.27")
 
 
 def test_installing_cc_inbox_moves_the_cci_daemon_onto_the_new_build(fake: Callable[..., FakeGit], capsys: pytest.CaptureFixture[str]) -> None:

@@ -265,6 +265,14 @@ test, such as a lint step, is the PR's own.
     come it prints `no release: <why>`, installs nothing and exits 0, and the lander's outcome
     reads `merged at <sha>; no release: …`. A plugin Autobump releases, as `long-running` is,
     waits as before.
+  - A repository whose release-tag workflow batches its releases, one whose job passes
+    `batched: true` and that runs on `workflow_dispatch`, releases on a schedule, such as hourly,
+    rather than on each merge. When the merge is owed a release there, it dispatches that workflow
+    once on the default branch with `gh workflow run`, says so on stderr, and waits as before. A
+    dispatch that fails is said on stderr and the wait goes on, since the scheduled run still
+    releases the merge. The workflow's own concurrency group and gate make a dispatch beside a
+    scheduled run harmless. The lander's merges carry no `[release]` keyword, so this dispatch is
+    how a merge it installs goes out at once.
   - It reads the `dependencies` floors of the release's `plugin.json` and installs each sibling
     below its floor first, because a plugin reading a sibling's new field crashes on the old one.
   - For long-running it runs the new install's `drive migrate` before any session reloads, which
