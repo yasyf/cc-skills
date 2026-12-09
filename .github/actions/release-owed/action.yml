@@ -1,0 +1,94 @@
+name: Release owed
+description: >-
+  Say whether a release is owed: a non-bot commit since the newest v* tag that changes a path the
+  repo's release-tag workflow releases from. On a push to the default branch it can also enable the
+  repo's hourly release workflow, which disables itself once it has dispatched the release, so an
+  hour with nothing owed runs no job at all.
+
+inputs:
+  release-workflow:
+    description: >-
+      The workflow file calling plugin-release-tag.yml whose `paths: |` input lists what to release
+      (none listed: any commit), relative to the repo root.
+    default: .github/workflows/release-tag.yml
+  enable:
+    description: >-
+      The hourly workflow file to enable when a push to the default branch owes a release; empty to
+      only say. Needs actions: write. A push whose head commit asks for [release] enables nothing,
+      since release-tag.yml releases it at once.
+    default: ""
+  checkout:
+    description: Fetch the repo's history and tags into .release-owed; false when the job already checked out full history at the workspace root.
+    default: "true"
+  token:
+    default: ${{ github.token }}
+
+outputs:
+  release:
+    description: "'true' when a release is owed"
+    value: ${{ steps.owed.outputs.release }}
+
+runs:
+  using: composite
+  steps:
+    # All history and tags with no file contents but the workflow folder's.
+    - if: inputs.checkout == 'true'
+      uses: actions/checkout@v7
+      with:
+        path: .release-owed
+        fetch-depth: 0
+        filter: blob:none
+        sparse-checkout: .github/workflows
+        persist-credentials: false
+
+    - id: owed
+      shell: bash
+      env:
+        ROOT: ${{ inputs.checkout == 'true' && '.release-owed' || '.' }}
+        RELEASE_WORKFLOW: ${{ inputs.release-workflow }}
+        ENABLE: ${{ inputs.enable }}
+        ASKED: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[release]') }}
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        GH_TOKEN: ${{ inputs.token }}
+      run: |
+        set -euo pipefail
+        cd "$ROOT"
+        release=false
+        # The release job's paths input, read from the release workflow so the list lives in one
+        # place: release_tag.py releases only commits touching those paths (none listed: any commit).
+        paths="$(awk '/^      paths: [|]$/ { on = 1; next } on && /^        / { print $1; next } { on = 0 }' "$RELEASE_WORKFLOW")"
+        set -f
+        latest="$(git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)"
+        tagged="$(git tag --points-at HEAD --list 'v*' | head -n 1)"
+        if [ -z "$latest" ]; then
+          why="no v* tag to version from"
+        elif [ -n "$tagged" ]; then
+          why="HEAD is already released as $tagged"
+        else
+          # Bot commits never count: a guides re-render is no reason to release, and a release's
+          # own sync commit lands on main off its tag, so counting it would release it again.
+          # Release bookkeeping (chore(release|plugins)) never counts either, as release_tag.py
+          # skips it.
+          # shellcheck disable=SC2086 # pathspecs split on whitespace, as release_tag.py splits them
+          log="$(git log --first-parent --format='%an%x09%s' "$latest..HEAD" -- $paths)"
+          count="$(printf '%s' "$log" | awk -F '\t' '$1 !~ /\[bot\]$/ && $2 !~ /^chore\((release|plugins)\)/' | wc -l)"
+          if [ "$count" -gt 0 ]; then
+            release=true
+            why="$count commit(s) to release since $latest"
+          else
+            why="no non-bot commit to release since $latest"
+          fi
+        fi
+        echo "release=$release" >> "$GITHUB_OUTPUT"
+        echo "release gate: release=$release ($why)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+        [ -n "$ENABLE" ] && [ "$release" = true ] || exit 0
+        if [ "$GITHUB_EVENT_NAME" != push ] || [ "$GITHUB_REF_NAME" != "$DEFAULT_BRANCH" ]; then
+          exit 0
+        fi
+        if [ "$ASKED" = true ]; then
+          echo "the push asks for [release], which release-tag runs now; not enabling $ENABLE"
+          exit 0
+        fi
+        gh api --silent -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/$ENABLE/enable"
+        echo "enabled $ENABLE: its next hourly run releases this" | tee -a "$GITHUB_STEP_SUMMARY"

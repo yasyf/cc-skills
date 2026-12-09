@@ -35,6 +35,27 @@ permissions:
   contents: read
 
 jobs:
+  # A push to main that owes a codex-ask release enables codex-release-hourly.yml, whose next hourly
+  # run dispatches codex-release-tag.yml; it stays disabled, running nothing, while none is owed.
+  release-owed:
+    if: github.event_name == 'push' && github.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: .github
+      - uses: ./.github/actions/release-owed
+        with:
+          release-workflow: .github/workflows/codex-release-tag.yml
+          enable: codex-release-hourly.yml
+          checkout: false
+
   codex-ask:
     # Goldens shell `/bin/ps -o lstart=` and assert the setsid detach path with
     # macOS process semantics. macOS runs once per release, never per PR or
