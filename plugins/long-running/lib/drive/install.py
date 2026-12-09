@@ -45,6 +45,9 @@ VERSION_TAG = re.compile(r"refs/tags/(v(\d+)\.(\d+)\.(\d+))")
 RELEASE_SUBJECT = re.compile(r"^chore\((release|plugins)\)")
 WORKFLOWS = ".github/workflows/"
 RELEASE_TAG_JOB = re.compile(r" *uses: *\S*/plugin-release-tag\.yml(?:@\S+)?\s*")
+ON = re.compile(r"""(?:on|"on"|'on'):.*""")
+DISPATCH = "workflow_dispatch"
+DEFAULT_HEAD = re.compile(r"^ref: refs/heads/(\S+)\s+HEAD$", re.MULTILINE)
 RELOADS = "reloads.json"
 RELOAD_LOCKS = "reloads"
 RELOADS_LOG = "reloads.log"
@@ -270,15 +273,21 @@ def child(lines: list[str], at: int, key: str) -> int | None:
     return next((i for i in keys if indent(lines[i]) == indent(lines[keys[0]]) and lines[i].strip().startswith(f"{key}:")), None)
 
 
+def release_tag_inputs(lines: list[str]) -> list[int | None]:
+    """The index of the with: line of each job of a workflow's lines calling plugin-release-tag.yml, None for a job passing no inputs."""
+    withs = []
+    for at, line in enumerate(lines):
+        if RELEASE_TAG_JOB.fullmatch(line):
+            job = next(i for i in range(at - 1, -1, -1) if yaml_content(lines[i]) and indent(lines[i]) < indent(line))
+            withs.append(child(lines, job, "with"))
+    return withs
+
+
 def release_tag_paths(workflow: str) -> list[list[str]]:
     """The pathspecs each job of a workflow calling plugin-release-tag.yml passes as its paths input, split on whitespace as release_tag.py splits them; an empty list for a job naming none, which releases on any change."""
     lines = workflow.splitlines()
     jobs = []
-    for at, line in enumerate(lines):
-        if not RELEASE_TAG_JOB.fullmatch(line):
-            continue
-        job = next(i for i in range(at - 1, -1, -1) if yaml_content(lines[i]) and indent(lines[i]) < indent(line))
-        given = child(lines, job, "with")
+    for given in release_tag_inputs(lines):
         paths = None if given is None else child(lines, given, "paths")
         if paths is None:
             jobs.append([])
@@ -288,13 +297,35 @@ def release_tag_paths(workflow: str) -> list[list[str]]:
     return jobs
 
 
-def release_tag_jobs(clone: str, sha: str, deadline: float) -> list[tuple[str, list[str]]]:
-    """Each job of the repo's workflows at sha calling plugin-release-tag.yml, as its workflow's path and its pathspecs, the workflows' blobs fetched in one read since the clone holds none."""
+def dispatched(lines: list[str]) -> bool:
+    """Whether a workflow's lines run it on workflow_dispatch, under its on: key or in the list or name that key gives inline."""
+    on = next((i for i, line in enumerate(lines) if indent(line) == 0 and ON.fullmatch(line.strip())), None)
+    if on is None:
+        return False
+    return DISPATCH in lines[on].split(":", 1)[1] or child(lines, on, DISPATCH) is not None
+
+
+def release_tag_batched(workflow: str) -> list[bool]:
+    """Whether each job of a workflow calling plugin-release-tag.yml cuts a batched release a dispatch starts: it passes batched: true, which lets a schedule or workflow_dispatch run tag, and the workflow runs on workflow_dispatch."""
+    lines = workflow.splitlines()
+    dispatch = dispatched(lines)
+    return [dispatch and given is not None and (at := child(lines, given, "batched")) is not None and lines[at].split(":", 1)[1].split("#", 1)[0].strip() == "true" for given in release_tag_inputs(lines)]
+
+
+def release_tag_jobs(clone: str, sha: str, deadline: float) -> list[tuple[str, list[str], bool]]:
+    """Each job of the repo's workflows at sha calling plugin-release-tag.yml, as its workflow's path, its pathspecs and whether a dispatch of its workflow cuts its release, the workflows' blobs fetched in one read since the clone holds none."""
     files = [(meta.split()[2], path) for meta, path in (line.split("\t", 1) for line in git(clone, "ls-tree", sha, "--", WORKFLOWS, deadline=deadline).splitlines()) if meta.split()[1] == "blob"]
     if not files:
         return []
     git(clone, *FETCH, *(blob for blob, _ in files), deadline=deadline)
-    return [(path, paths) for blob, path in files for paths in release_tag_paths(git(clone, "cat-file", "blob", blob, deadline=deadline))]
+    workflows = [(path, git(clone, "cat-file", "blob", blob, deadline=deadline)) for blob, path in files]
+    return [(path, paths, batched) for path, workflow in workflows for paths, batched in zip(release_tag_paths(workflow), release_tag_batched(workflow), strict=True)]
+
+
+def releasing(clone: str, entry: dict, alone: bool, sha: str, deadline: float) -> list[tuple[str, list[str], bool]]:
+    """Each plugin-release-tag.yml job of the repo at sha that releases the plugin, as release_tag_jobs reads it: one that names a path in its folder, or any job when it is the marketplace's only plugin."""
+    folder = PurePosixPath(folder_of(entry))
+    return [job for job in release_tag_jobs(clone, sha, deadline) if alone or any(PurePosixPath(path).is_relative_to(folder) for path in job[1])]
 
 
 def newest_tag(clone: str, deadline: float) -> str | None:
@@ -307,18 +338,16 @@ def newest_tag(clone: str, deadline: float) -> str | None:
     return tag
 
 
-def unreleased(clone: str, plugin: str, entry: dict, alone: bool, sha: str, deadline: float) -> str | None:
-    """Why no release of the plugin will hold sha, or None when one will, as release_tag.py plans at sha for each plugin-release-tag.yml job of the repo at sha that releases it, one that names a path in its folder or the marketplace's only plugin: a job naming no paths tags on any change; else it tags when a commit on sha's first-parent line since the newest v* tag changes one of its paths, unless that tag already holds sha or the commit is a release's own, whose subject RELEASE_SUBJECT matches as release_tag.py skips it. A plugin no such job releases, such as one Autobump bumps, is owed its release as before."""
-    folder = PurePosixPath(folder_of(entry))
-    jobs = [(workflow, paths) for workflow, paths in release_tag_jobs(clone, sha, deadline) if alone or any(PurePosixPath(path).is_relative_to(folder) for path in paths)]
-    if not jobs or any(not paths for _, paths in jobs):
+def unreleased(clone: str, plugin: str, jobs: list[tuple[str, list[str], bool]], sha: str, deadline: float) -> str | None:
+    """Why no release of the plugin will hold sha, or None when one will, as release_tag.py plans at sha for each plugin-release-tag.yml job of the repo at sha that releases it, as releasing reads them: a job naming no paths tags on any change; else it tags when a commit on sha's first-parent line since the newest v* tag changes one of its paths, unless that tag already holds sha or the commit is a release's own, whose subject RELEASE_SUBJECT matches as release_tag.py skips it. A plugin no such job releases, such as one Autobump bumps, is owed its release as before."""
+    if not jobs or any(not paths for _, paths, _ in jobs):
         return None
-    workflows = ", ".join(sorted({workflow for workflow, _ in jobs}))
+    workflows = ", ".join(sorted({workflow for workflow, _, _ in jobs}))
     if (tag := newest_tag(clone, deadline)) is None:
         return f"no release: the repo has no v* tag for {workflows} to version a {plugin} release from, so its first release is tagged by hand"
     if holds(clone, tag, sha, deadline):
         return None
-    if any(not RELEASE_SUBJECT.match(subject) for _, paths in jobs for subject in git(clone, "log", "--first-parent", "--format=%s", f"{tag}..{sha}", "--", *paths, deadline=deadline).splitlines()):
+    if any(not RELEASE_SUBJECT.match(subject) for _, paths, _ in jobs for subject in git(clone, "log", "--first-parent", "--format=%s", f"{tag}..{sha}", "--", *paths, deadline=deadline).splitlines()):
         return None
     return f"no release: no commit from {tag} to {sha[:12]} changes a path {workflows} tags a {plugin} release from, so the next release that does carries it"
 
@@ -328,8 +357,22 @@ def bare_clone(clone: str, repo: str, deadline: float) -> None:
     git(clone, "remote", "add", "origin", f"https://github.com/{repo}", deadline=deadline)
 
 
+def dispatch_release(clone: str, repo: str, workflow: str, sha: str, deadline: float) -> None:
+    """Run a batched release workflow now on the repo's default branch, as Run workflow does, so the release holding sha comes without waiting out its schedule, said on stderr as it starts; a dispatch that fails is said and the wait goes on, since the schedule still cuts the release."""
+    name = PurePosixPath(workflow).name
+    try:
+        if not (head := DEFAULT_HEAD.search(git(clone, "ls-remote", "--symref", "origin", "HEAD", deadline=deadline))):
+            raise InstallError("the remote names no default branch")
+        branch = head[1]
+        github.run(["gh", "workflow", "run", name, "--repo", repo, "--ref", branch], timeout=max(1, min(120, int(deadline - clock()))))
+    except (InstallError, github.GithubError) as error:
+        print(f"drive install: could not dispatch {name} on {repo}, so the release holding {sha[:12]} waits for its scheduled run: {error}", file=sys.stderr, flush=True)
+        return
+    print(f"drive install: dispatched {name} on {repo}'s {branch} to release {sha[:12]} now rather than on its scheduled run", file=sys.stderr, flush=True)
+
+
 def await_release(clone: str, repo: str, plugin: str, sha: str, deadline: float, timeout: int) -> tuple[str, str]:
-    """The newest release the marketplace names for the plugin once it holds sha, its ref and the plugin's folder in it; NoRelease at the first read where it lacks sha and the repo's release-tag workflow cuts no release holding it. Each read that fails is said as it fails, since a wait whose reads all fail looks like one for a release not out yet."""
+    """The newest release the marketplace names for the plugin once it holds sha, its ref and the plugin's folder in it; NoRelease at the first read where it lacks sha and the repo's release-tag workflow cuts no release holding it. A release owed by a batched workflow, one a schedule and a dispatch cut, is dispatched once, as dispatch_release does, before the wait. Each read that fails is said as it fails, since a wait whose reads all fail looks like one for a release not out yet."""
     last = "no release read"
     failure = ""
     owed = False
@@ -343,9 +386,12 @@ def await_release(clone: str, repo: str, plugin: str, sha: str, deadline: float,
             if named and lacking is None:
                 return named
             if not owed:
-                if reason := unreleased(clone, plugin, entry, alone, sha, deadline):
+                jobs = releasing(clone, entry, alone, sha, deadline)
+                if reason := unreleased(clone, plugin, jobs, sha, deadline):
                     raise NoRelease(reason)
                 owed = True
+                for workflow in sorted({workflow for workflow, _, batched in jobs if batched}):
+                    dispatch_release(clone, repo, workflow, sha, deadline)
             if lacking != last:
                 print(f"drive install: waiting for a {plugin} release holding {sha[:12]}: {lacking}", file=sys.stderr, flush=True)
             last = lacking
