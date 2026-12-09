@@ -1,12 +1,10 @@
 name: open-pr CI
 
 on:
+  # Tag pushes only: every change lands through a PR, and that PR's run is
+  # the one run per merge, so no main push re-runs it.
   push:
-    branches: [main]
     tags: ["open-pr--v*"]
-    paths:
-      - "plugins/open-pr/**"
-      - ".github/workflows/open-pr-ci.yml"
   pull_request:
     branches: [main]
     paths:
@@ -22,10 +20,7 @@ permissions:
   contents: read
 
 jobs:
-  # A PR merge (committed by GitHub) already passed these jobs as a PR, so a
-  # push run tests only a commit pushed straight to main (or a tag).
   test:
-    if: github.event_name != 'push' || github.ref_type == 'tag' || github.event.head_commit.committer.email != 'noreply@github.com'
     runs-on: ubuntu-latest
     timeout-minutes: 6
     env:

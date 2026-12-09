@@ -1,15 +1,10 @@
 name: codex CI
 
 on:
+  # Tag pushes only: every change lands through a PR, and that PR's run is
+  # the one run per merge, so no main push re-runs it.
   push:
-    branches: [main]
     tags: ["v*", "repo-bootstrap--v*"]
-    paths:
-      - ".github/workflows/codex-ci.yml"
-      - ".goreleaser.yaml"
-      - "plugins/codex/**"
-      - "plugins/repo-bootstrap/tests/test_scaffold.py"
-      - "plugins/repo-bootstrap/tests/test_codex_hooks.py"
   pull_request:
     branches: [main]
     paths:
@@ -18,8 +13,8 @@ on:
       - "plugins/codex/**"
       - "plugins/repo-bootstrap/tests/test_scaffold.py"
       - "plugins/repo-bootstrap/tests/test_codex_hooks.py"
-  schedule:
-    - cron: "17 9 * * 1"
+  # No schedule: PRs grade both halves on Linux, and every release dispatches
+  # the macOS goldens for its synced commit.
   workflow_dispatch:
     inputs:
       commit:
@@ -39,8 +34,8 @@ jobs:
     # Goldens shell `/bin/ps -o lstart=` and assert the setsid detach path with
     # macOS process semantics. macOS runs once per release, never per PR or
     # push: on a tag, on the post-release dispatch codex-release.yml (and
-    # slop-cop-descriptor.yml) send for the synced commit, and weekly.
-    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    # slop-cop-descriptor.yml) send for the synced commit, and by hand.
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     timeout-minutes: 10
     env:
@@ -75,9 +70,6 @@ jobs:
           working-directory: plugins/codex
 
   codex-ask-linux:
-    # A PR merge (committed by GitHub) already passed this job as a PR; the
-    # push run tests only commits pushed straight to main.
-    if: github.event_name != 'push' || github.ref_type == 'tag' || github.event.head_commit.committer.email != 'noreply@github.com'
     runs-on: ubuntu-latest
     timeout-minutes: 7
     steps:
@@ -89,9 +81,9 @@ jobs:
       # artifact through bin/codex-ask.binrun).
       # A release-prep commit bumps plugin.json ahead of the descriptor until
       # codex-release.yml's descriptor job syncs both, so the check runs on that
-      # job's post-release dispatch (and the weekly run), not on the PR or tag.
+      # job's post-release dispatch (or a manual one), not on the PR or tag.
       - name: Assert plugin manifest and descriptor agree on version
-        if: github.ref_type == 'branch' && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule')
+        if: github.ref_type == 'branch' && github.event_name == 'workflow_dispatch'
         run: |
           manifest="$(jq -r .version plugins/codex/.claude-plugin/plugin.json)"
           descriptor="$(tail -n +2 plugins/codex/bin/codex-ask.binrun | jq -r .version.static)"
