@@ -16,11 +16,11 @@ Five fragment kinds, one directory each:
 
 ## How a repo consumes it
 
-Each consumer declares a `layout.toml` per artifact under `.claude/fragments/<artifact-path>/`, with a local `settings-overrides.fragment.json` as its overlay. `.claude/fragments/cc-guides.lock` pins the source commit. `.github/workflows/guides.yml` is a never-changing shim onto `yasyf/cc-guides/.github/workflows/guides.yml@main`: every push to main re-renders and commits the artifacts and lock (a daily `17 9 * * *` cron backstops quiet repos), and a pull request that hand-edits a rendered artifact fails `pr-check` with a pointer at the fragment dir to edit instead.
+Each consumer declares a `layout.toml` per artifact under `.claude/fragments/<artifact-path>/`, with a local `settings-overrides.fragment.json` as its overlay. `.claude/fragments/cc-guides.lock` pins the source commit. `.github/workflows/guides.yml` is a never-changing shim onto `yasyf/cc-guides/.github/workflows/guides.yml@main`: a push to main that touches a fragment, the lock, the manifest or a rendered artifact re-renders and commits the artifacts and lock (a daily `17 9 * * *` cron picks up source pack changes), and a pull request that hand-edits a rendered artifact fails `pr-check` with a pointer at the fragment dir to edit instead.
 
 ## Propagation
 
-Pull-only. Each consumer re-renders on its own pushes and its daily cron, so a pack change lands in active repos on their next push and fleet-wide within 24 hours of merging — let it. Never run a fleet-wide dispatch loop or a manual render sweep. A single quiet repo that needs its render early can trigger its own workflow (`gh workflow run guides.yml -R yasyf/<repo>`); that trigger exists for one repo at a time, not for fan-outs.
+Pull-only. Each consumer re-renders on its own guide-touching pushes and its daily cron, so a pack change lands fleet-wide within 24 hours of merging — let it. Never run a fleet-wide dispatch loop or a manual render sweep. A single quiet repo that needs its render early can trigger its own workflow (`gh workflow run guides.yml -R yasyf/<repo>`); that trigger exists for one repo at a time, not for fan-outs.
 
 One reliability caveat: GitHub disables a repo's scheduled workflows after 60 days without repo activity, and scheduled runs themselves don't count as activity. A dormant repo stops pulling silently — re-enable with `gh workflow enable guides.yml -R yasyf/<repo>` when it wakes up.
 

@@ -1,7 +1,25 @@
 name: Guides
 # Stub — all logic lives in yasyf/cc-guides. Edit fragments; CI renders.
 on:
-  push: {branches: [main]}
+  # Render only when a guide input or a rendered artifact moved. A source repo's
+  # pack change still lands here through the daily cron (or a manual dispatch).
+  push:
+    branches: [main]
+    paths:
+      - ".claude/cc-guides.toml"
+      - "plugin/guides/**"
+      - ".claude/fragments/**"
+      - ".claude/settings.json"
+      - ".gitignore"
+      - ".mcp.json"
+      - ".pre-commit-config.yaml"
+      - "AGENTS.md"
+      - "CLAUDE.md"
+      - "plugins/codex/scripts/install-binary.sh"
+      - "plugins/codex/scripts/render-descriptor.sh"
+      - "plugins/slop-cop/scripts/install-binary.sh"
+      - "plugins/slop-cop/scripts/render-descriptor.sh"
+      - ".github/workflows/guides.yml"
   pull_request:
     branches: [main]
     paths:
@@ -27,7 +45,7 @@ on:
         type: string
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch') }}
 permissions: {contents: write}
 jobs:
   guides:
