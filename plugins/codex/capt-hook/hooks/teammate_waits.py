@@ -57,11 +57,11 @@ def timeout_seconds(call: Call) -> float:
 
 
 def waits(call: Call) -> bool:
+    bound = timeout_seconds(call)
     return not wakes_on_mail(call) and call.name not in TEXT_SEARCHES and (
-        call.name == "sleep"
-        or bool(WAIT_ARGS.intersection(call.args))
-        or fnmatch(call.name, WAIT_SCRIPT)
-        or timeout_seconds(call) > POLL_UNIT_MS / 1000
+        bound > POLL_UNIT_MS / 1000
+        or not bound
+        and (call.name == "sleep" or bool(WAIT_ARGS.intersection(call.args)) or fnmatch(call.name, WAIT_SCRIPT))
     )
 
 
@@ -167,6 +167,18 @@ hook(
             transcript=TEAMMATE,
             tool_input={"command": "timeout 580 wait-build.sh 20515", "run_in_background": True},
         ): Allow(),
+        Input(
+            command="timeout 10 orca terminal wait --terminal term_1 --for tui-idle --timeout-ms 2000",
+            agent_id=MATE,
+            transcript=TEAMMATE,
+            tool_input={"command": "timeout 10 orca terminal wait --terminal term_1 --for tui-idle --timeout-ms 2000"},
+        ): Allow(),
+        Input(
+            command="orca terminal wait --terminal term_1 --for tui-idle",
+            agent_id=MATE,
+            transcript=TEAMMATE,
+            tool_input={"command": "orca terminal wait --terminal term_1 --for tui-idle"},
+        ): Block(pattern="turn ends"),
         Input(
             command="timeout 580 wait-build.sh 20515",
             agent_id="a266d86820f8d3efd",
