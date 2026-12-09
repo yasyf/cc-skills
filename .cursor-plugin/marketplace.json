@@ -95,7 +95,7 @@
       "name": "long-running",
       "source": "plugins/long-running",
       "description": "Run a long drive across coordinated sessions (communicator, coordinator, meta) on local setups, or via Cursor Projects (SendToAgent, ListTrackedTasks, cursor-subscriptions) on Cloud Agents.",
-      "version": "1.0.1737"
+      "version": "1.0.1738"
     },
     {
       "name": "live-dashboard",

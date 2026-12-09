@@ -1,6 +1,6 @@
 {
   "name": "long-running",
-  "version": "1.0.1737",
+  "version": "1.0.1738",
   "description": "Run a long drive across coordinated sessions (communicator, coordinator, meta) on local setups, or via Cursor Projects (SendToAgent, ListTrackedTasks, cursor-subscriptions) on Cloud Agents.",
   "author": {
     "name": "Yasyf Mohamedali"
