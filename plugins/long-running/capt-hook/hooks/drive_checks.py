@@ -422,8 +422,8 @@ def no_terminal_questions(evt: BaseHookEvent) -> HookResult | None:
         Input(command="gh pr view 1", session_id=NO_DRIVE, tool_use_id="toolu_unbound"): Allow(),
         Input(command='ccx vcs ship -m "Fix: x"', session_id=COORDINATOR, commands=HELD): Block(pattern="does no order's work itself"),
         Input(command='ccx vcs ship -m "Fix: x"', session_id=COORDINATOR, commands=HELD, tool_use_id="toolu_batched"): Block(pattern="does no order's work itself"),
-        Input(command="for j in j855 j966; do drive job replies $j --drive fixture | tail -5; done", session_id=COORDINATOR): Allow(),
-        Input(command="orca orchestration check --help", session_id=COORDINATOR): Allow(),
+        Input(command="for j in j855 j966; do drive job replies $j --drive fixture | tail -5; done", session_id=COORDINATOR): Warn(pattern="its release providers failed to load"),
+        Input(command="orca orchestration check --help", session_id=COORDINATOR): Warn(pattern="its release providers failed to load"),
     },
 )
 def landing_guard(evt: BaseHookEvent) -> HookResult | None:
@@ -518,13 +518,13 @@ def message_limits(evt: BaseHookEvent) -> HookResult | None:
         Input(tool=CLOSE, tool_input={"seqs": ["7"], "how": "answer", "text": "done"}, session_id=NO_DRIVE): Allow(),
         Input(
             tool=POST,
-            tool_input={"kind": "report", "lane": "root", "to": "communicator@fixture", "text": "POST The fix is still building.", "attrs": {"thread": THREAD, "progress": "true"}},
+            tool_input={"kind": "report", "lane": "root", "to": "posts@fixture", "text": "POST The fix is still building.", "attrs": {"thread": THREAD, "progress": "true"}},
             session_id=COORDINATOR,
             transcript=TURN,
         ): Warn(pattern="already sent one for thread"),
         Input(
             tool=POST,
-            tool_input={"kind": "report", "lane": "root", "to": "communicator@fixture", "text": "POST The check that this pod still runs the agent refused an old pod.", "attrs": {"progress": "true"}},
+            tool_input={"kind": "report", "lane": "root", "to": "posts@fixture", "text": "POST The check that this pod still runs the agent refused an old pod.", "attrs": {"progress": "true"}},
             session_id=COORDINATOR,
             transcript=TURN,
         ): Warn(pattern="this report goes out as written"),

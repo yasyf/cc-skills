@@ -12,7 +12,7 @@ KIND = re.compile(r"^(?:[\w-]+(?:\([^)]*\))?!?:\s*)+")
 MARKUP = re.compile(r"^[#>*\-\s]+|[*_`]")
 GENERIC = {"cleanup", "clean up", "fix", "fixes", "refactor", "wip", "update", "updates", "chore", "misc", "tweak", "tweaks", "changes", "new"}
 BODY_WORDS_FILE = "pr-title-words.json"
-SLACK_LINK = re.compile(r"<[^<>|]*\|([^<>]*)>")
+SLACK_LINK = re.compile(r"<[^<>|]*\|((?:[^<>]|<[^<>]*>)*)>")
 MARKDOWN_LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
 
 

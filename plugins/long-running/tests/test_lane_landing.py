@@ -186,7 +186,7 @@ def test_53810s_conflict_queues_a_rebase_item_and_tells_run_page_v3_once_with_no
     assert landing.verdicts(lane(conflicting))[0].why == f"Forge-AI/monorepo#53810 waits: {landing.CONFLICTS}"
     woken, noted = [], []
     monkeypatch.setattr(store, "drive_dir", lambda drive: tmp_path)
-    monkeypatch.setattr(verbs, "blocked", lambda drive, lane_id, what, by: woken.append(lane_id))
+    monkeypatch.setattr(verbs, "blocked", lambda drive, lane_id, what, by, subjects=None: woken.append(lane_id))
     monkeypatch.setattr(verbs, "handover", lambda drive, lane_id, text, by: noted.append((lane_id, text)))
     items = []
     monkeypatch.setattr(cli.page, "view", lambda drive: {"prs": {"Forge-AI/monorepo#53810": {"head": "h", "branch": "j8342", "base": "dev"}}})
@@ -266,7 +266,7 @@ def test_56842_failed_in_the_merge_queue_at_its_head_is_not_resubmitted_and_its_
     woken, ran = [], []
     monkeypatch.setattr(store, "drive_dir", lambda drive: tmp_path)
     monkeypatch.setattr(cli, "queue_repo", lambda checkout: "Forge-AI/monorepo")
-    monkeypatch.setattr(verbs, "blocked", lambda drive, lane_id, what, by: woken.append(what))
+    monkeypatch.setattr(verbs, "blocked", lambda drive, lane_id, what, by, subjects=None: woken.append(what))
     monkeypatch.setattr(verbs, "handover", lambda drive, lane_id, text, by: None)
     monkeypatch.setattr(subprocess, "run", lambda argv, **kwargs: ran.append(argv))
     pr = row(56842, head="7659341")
@@ -329,7 +329,7 @@ def test_a_merge_queue_refusal_that_is_no_conflict_tells_the_owner_once_with_the
     monkeypatch.setattr(store, "update", lambda drive, lane_id, change: None)
     monkeypatch.setattr(cli, "queue_repo", lambda checkout: "Forge-AI/monorepo")
     monkeypatch.setattr(cli, "queue_cli", lambda drive: ["ci", "trunk"])
-    monkeypatch.setattr(verbs, "blocked", lambda drive, lane_id, what, by: woken.append(what))
+    monkeypatch.setattr(verbs, "blocked", lambda drive, lane_id, what, by, subjects=None: woken.append(what))
     monkeypatch.setattr(verbs, "handover", lambda drive, lane_id, text, by: None)
     monkeypatch.setattr(subprocess, "run", lambda argv, **kwargs: subprocess.CompletedProcess(argv, 1, "", "readiness: required status check release-pr-check is missing"))
     pr = row(57335)
@@ -349,7 +349,7 @@ def test_an_open_incidents_fix_merges_outside_the_queue_and_starts_its_hotfix_wi
     monkeypatch.setattr(store, "update", lambda drive, lane_id, change: None)
     monkeypatch.setattr(store, "config", lambda drive: {"hotfix_cli": ["ci", "release", "hotfix"]})
     monkeypatch.setattr(cli, "queue_repo", lambda checkout: "Forge-AI/monorepo")
-    monkeypatch.setattr(verbs, "blocked", lambda drive, lane_id, what, by: woken.append(what))
+    monkeypatch.setattr(verbs, "blocked", lambda drive, lane_id, what, by, subjects=None: woken.append(what))
     monkeypatch.setattr(verbs, "handover", lambda drive, lane_id, text, by: None)
     monkeypatch.setattr(subprocess, "run", lambda argv, **kwargs: ran.append(argv) or subprocess.CompletedProcess(argv, 0, "build 18900 started", ""))
     fix = lane(row(58100)) | {"id": "runtime-api-next-app-errors", "incident": {"link": "l", "monitor": "345323874", "fix_live": None, "hotfix_only": "runtime-api-next"}}
