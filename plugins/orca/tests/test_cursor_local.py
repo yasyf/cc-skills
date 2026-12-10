@@ -1,0 +1,382 @@
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import stat
+import subprocess
+import tempfile
+import textwrap
+import time
+import unittest
+from pathlib import Path
+
+DOC = Path(__file__).resolve().parents[1] / "agents/cursor-local.md"
+
+FAKE_AGENT = """#!/usr/bin/env python3
+import json, os, sys, time
+from pathlib import Path
+
+args = sys.argv[1:]
+prompt_file = args[args.index("--prompt-file") + 1]
+cwd = args[args.index("--cwd") + 1]
+effort = args[args.index("--reasoning-effort") + 1]
+prompt_text = Path(prompt_file).read_text()
+
+meta = json.loads(prompt_text.splitlines()[0])
+if "started" in meta:
+    Path(meta["started"]).write_text("started\\n")
+if "release" in meta:
+    deadline = time.monotonic() + 10.0
+    while not Path(meta["release"]).exists():
+        if time.monotonic() > deadline:
+            print("timeout waiting for release", file=sys.stderr)
+            sys.exit(99)
+        time.sleep(0.02)
+
+print(f"RESULT tag={meta['tag']} cwd={cwd} effort={effort} prompt={prompt_file}", flush=True)
+print(f"STDERR tag={meta['tag']}", file=sys.stderr, flush=True)
+sys.exit(int(meta.get("exit_code", 0)))
+"""
+
+FAKE_CCI = """#!/usr/bin/env python3
+import json, os, sys, time
+from pathlib import Path
+
+log_dir = Path(os.environ["FAKE_CCI_LOG_DIR"])
+log_dir.mkdir(parents=True, exist_ok=True)
+print(f"cci-posted kind={sys.argv[sys.argv.index('--kind') + 1]} body={sys.argv[-1]}", flush=True)
+print(f"cci-stderr kind={sys.argv[sys.argv.index('--kind') + 1]}", file=sys.stderr, flush=True)
+record = {
+    "argv": sys.argv[1:],
+    "parent_session": os.environ.get("CCI_PARENT_SESSION"),
+}
+stem = f"{time.time_ns()}-{os.getpid()}"
+tmp = log_dir / f"{stem}.tmp"
+tmp.write_text(json.dumps(record))
+os.replace(tmp, log_dir / f"{stem}.json")
+"""
+
+
+def extract_sh_blocks(text: str) -> list[str]:
+    blocks = re.findall(r"```sh\n(.*?)\n[ \t]*```", text, flags=re.DOTALL)
+    return [textwrap.dedent(block).strip() for block in blocks]
+
+
+def make_executable(path: Path, content: str) -> None:
+    path.write_text(content)
+    path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+
+
+def init_repo(path: Path, branch: str, remote_url: str | None = None, worktree: Path | None = None) -> tuple[Path, str]:
+    path.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["git", "init", "-b", "main", str(path)], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.run(["git", "-C", str(path), "config", "user.email", "test@example.com"], check=True)
+    subprocess.run(["git", "-C", str(path), "config", "user.name", "Test User"], check=True)
+    (path / "README.txt").write_text(f"synthetic repo {path.name}\n")
+    subprocess.run(["git", "-C", str(path), "add", "README.txt"], check=True)
+    subprocess.run(["git", "-C", str(path), "commit", "-m", f"init {path.name}"], check=True, stdout=subprocess.DEVNULL)
+    if remote_url is not None:
+        subprocess.run(["git", "-C", str(path), "remote", "add", "origin", remote_url], check=True)
+    if worktree is not None:
+        subprocess.run(
+            ["git", "-C", str(path), "worktree", "add", "-b", branch, str(worktree)],
+            check=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        checkout = worktree
+    else:
+        if branch != "main":
+            subprocess.run(["git", "-C", str(path), "checkout", "-b", branch], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        checkout = path
+    head = subprocess.check_output(["git", "-C", str(checkout), "rev-parse", "--short", "HEAD"], text=True).strip()
+    return checkout, head
+
+
+def parse_exit_record(body: str) -> dict[str, str]:
+    tokens = body.split()
+    assert tokens and tokens[0] == "cursor-local", f"unexpected record prefix: {body!r}"
+    fields: dict[str, str] = {}
+    for token in tokens[1:]:
+        key, sep, value = token.partition("=")
+        assert sep == "=", f"expected key=value token in {body!r}, got {token!r}"
+        fields[key] = value
+    return fields
+
+
+class CursorLocalLauncherTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.home = self.root / "home"
+        self.home.mkdir()
+        self.fake_bin = self.root / "bin"
+        self.fake_bin.mkdir()
+        self.cci_log_dir = self.root / "cci-logs"
+        self.cci_log_dir.mkdir()
+
+        make_executable(self.fake_bin / "agent", FAKE_AGENT)
+        make_executable(self.fake_bin / "cci", FAKE_CCI)
+        if shutil.which("zsh") is None:
+            make_executable(self.fake_bin / "zsh", "#!/bin/sh\nexec /bin/sh \"$@\"\n")
+
+        self.env = {
+            **os.environ,
+            "HOME": str(self.home),
+            "PATH": f"{self.fake_bin}:{os.environ['PATH']}",
+            "FAKE_CCI_LOG_DIR": str(self.cci_log_dir),
+        }
+
+        blocks = extract_sh_blocks(DOC.read_text())
+        self.assertEqual(len(blocks), 2, "cursor-local.md should have step 3 setup and step 4 launch sh blocks")
+        self.setup_block, self.launch_block = blocks
+
+    def run_setup(self, worktree: Path, branch: str) -> tuple[Path, str]:
+        script = (
+            self.setup_block
+            .replace('"<worktree>"', json.dumps(str(worktree)))
+            .replace('"<branch>"', json.dumps(branch))
+        )
+        out = subprocess.check_output(["bash", "-euo", "pipefail", "-c", script], env=self.env, text=True)
+        parsed = dict(line.split("=", 1) for line in out.strip().splitlines())
+        return Path(parsed["R"]), parsed["REPO"]
+
+    def start_launch(
+        self,
+        run_dir: Path,
+        repo: str,
+        effort: str,
+        worktree: Path,
+        drive: str,
+        session_id: str,
+        branch: str,
+    ) -> int:
+        script = (
+            self.launch_block
+            .replace('"<run directory from step 3>"', json.dumps(str(run_dir)))
+            .replace('"<repo from step 3>"', json.dumps(repo))
+            .replace('"<effort>"', json.dumps(effort))
+            .replace('"<worktree>"', json.dumps(str(worktree)))
+            .replace('"<drive>"', json.dumps(drive))
+            .replace('"<id>"', json.dumps(session_id))
+            .replace('"<branch>"', json.dumps(branch))
+        )
+        out = subprocess.check_output(["bash", "-euo", "pipefail", "-c", script], env=self.env, text=True)
+        return int(out.strip())
+
+    def wait_for_cci_records(self, count: int, timeout: float = 10.0) -> list[dict]:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            files = sorted(self.cci_log_dir.glob("*.json"))
+            if len(files) >= count:
+                return [json.loads(p.read_text()) for p in files]
+            time.sleep(0.02)
+        self.fail(f"timed out waiting for {count} cci records; saw {len(list(self.cci_log_dir.glob('*.json')))}")
+
+    def wait_for_file(self, path: Path, timeout: float = 10.0) -> None:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if path.exists():
+                return
+            time.sleep(0.02)
+        self.fail(f"timed out waiting for {path}")
+
+    def test_overlapping_launches_same_branch_across_repositories(self) -> None:
+        branch = "feat/shared-branch"
+        wt_a, head_a = init_repo(
+            self.root / "repos/alpha",
+            branch=branch,
+            remote_url="https://github.com/example/alpha.git",
+            worktree=self.root / "wt/alpha-shared",
+        )
+        wt_b, head_b = init_repo(
+            self.root / "repos/beta",
+            branch=branch,
+            remote_url="git@github.com:example/beta.git",
+            worktree=self.root / "wt/beta-shared",
+        )
+
+        run_a, repo_a = self.run_setup(wt_a, branch)
+        run_b, repo_b = self.run_setup(wt_b, branch)
+
+        self.assertEqual(repo_a, "example/alpha")
+        self.assertEqual(repo_b, "example/beta")
+        self.assertNotEqual(run_a, run_b)
+        self.assertEqual(run_a.parent, self.home / ".vcache/scratch/cursor-local")
+        self.assertEqual(run_b.parent, self.home / ".vcache/scratch/cursor-local")
+
+        started_a = self.root / "started-a"
+        release_a = self.root / "release-a"
+        started_b = self.root / "started-b"
+        release_b = self.root / "release-b"
+
+        prompt_a = json.dumps({"tag": "alpha-task", "exit_code": 0, "started": str(started_a), "release": str(release_a)}) + "\nDummy instructions for alpha.\n"
+        prompt_b = json.dumps({"tag": "beta-task", "exit_code": 2, "started": str(started_b), "release": str(release_b)}) + "\nDummy instructions for beta.\n"
+        (run_a / "prompt.md").write_text(prompt_a)
+        (run_b / "prompt.md").write_text(prompt_b)
+
+        self.start_launch(run_a, repo_a, "high", wt_a, "drive-1", "sess-1", branch)
+        self.wait_for_file(started_a)
+
+        self.start_launch(run_b, repo_b, "xhigh", wt_b, "drive-1", "sess-1", branch)
+        self.wait_for_file(started_b)
+
+        release_b.write_text("go\n")
+        self.wait_for_cci_records(1)
+        release_a.write_text("go\n")
+        records = self.wait_for_cci_records(2)
+
+        by_repo: dict[str, dict] = {}
+        for rec in records:
+            self.assertEqual(rec["parent_session"], "sess-1")
+            body = rec["argv"][-1]
+            fields = parse_exit_record(body)
+            by_repo[fields["repo"]] = {"rec": rec, "fields": fields, "body": body}
+
+        self.assertEqual(set(by_repo), {"example/alpha", "example/beta"})
+
+        a = by_repo["example/alpha"]
+        self.assertEqual(a["rec"]["argv"][:8], ["post", "--drive", "drive-1", "--lane", "cursor-local", "--kind", "done", "--to"])
+        self.assertEqual(a["rec"]["argv"][8], "peer:sess-1")
+        self.assertEqual(a["fields"]["branch"], branch)
+        self.assertEqual(a["fields"]["worktree"], str(wt_a))
+        self.assertEqual(a["fields"]["exit"], "0")
+        self.assertEqual(a["fields"]["head"], head_a)
+        self.assertEqual(a["fields"]["out"], str(run_a / "agent.out"))
+
+        b = by_repo["example/beta"]
+        self.assertEqual(b["rec"]["argv"][:8], ["post", "--drive", "drive-1", "--lane", "cursor-local", "--kind", "blocked", "--to"])
+        self.assertEqual(b["rec"]["argv"][8], "peer:sess-1")
+        self.assertEqual(b["fields"]["branch"], branch)
+        self.assertEqual(b["fields"]["worktree"], str(wt_b))
+        self.assertEqual(b["fields"]["exit"], "2")
+        self.assertEqual(b["fields"]["head"], head_b)
+        self.assertEqual(b["fields"]["out"], str(run_b / "agent.out"))
+
+        self.assertEqual((run_a / "prompt.md").read_text(), prompt_a)
+        self.assertEqual((run_b / "prompt.md").read_text(), prompt_b)
+        self.assertEqual(
+            (run_a / "agent.out").read_text().splitlines(),
+            [
+                f"RESULT tag=alpha-task cwd={wt_a} effort=high prompt={run_a / 'prompt.md'}",
+                "STDERR tag=alpha-task",
+            ],
+        )
+        self.assertEqual(
+            (run_b / "agent.out").read_text().splitlines(),
+            [
+                f"RESULT tag=beta-task cwd={wt_b} effort=xhigh prompt={run_b / 'prompt.md'}",
+                "STDERR tag=beta-task",
+            ],
+        )
+        self.assertEqual(
+            (run_a / "exit.out").read_text().splitlines(),
+            [
+                f"cci-posted kind=done body={a['body']}",
+                "cci-stderr kind=done",
+            ],
+        )
+        self.assertEqual(
+            (run_b / "exit.out").read_text().splitlines(),
+            [
+                f"cci-posted kind=blocked body={b['body']}",
+                "cci-stderr kind=blocked",
+            ],
+        )
+
+    def test_concurrent_launches_same_repo_and_branch(self) -> None:
+        branch = "fix/concurrent"
+        wt, head = init_repo(
+            self.root / "repos/gamma",
+            branch=branch,
+            remote_url="ssh://git@github.com:22/example/gamma.git",
+        )
+
+        run_1, repo_1 = self.run_setup(wt, branch)
+        run_2, repo_2 = self.run_setup(wt, branch)
+
+        self.assertEqual(repo_1, "example/gamma")
+        self.assertEqual(repo_2, "example/gamma")
+        self.assertNotEqual(run_1, run_2)
+
+        started_1 = self.root / "c-started-1"
+        release_1 = self.root / "c-release-1"
+        started_2 = self.root / "c-started-2"
+        release_2 = self.root / "c-release-2"
+
+        prompt_1 = json.dumps({"tag": "run-one", "exit_code": 0, "started": str(started_1), "release": str(release_1)}) + "\nFirst concurrent task.\n"
+        prompt_2 = json.dumps({"tag": "run-two", "exit_code": 7, "started": str(started_2), "release": str(release_2)}) + "\nSecond concurrent task.\n"
+        (run_1 / "prompt.md").write_text(prompt_1)
+        (run_2 / "prompt.md").write_text(prompt_2)
+
+        self.start_launch(run_1, repo_1, "high", wt, "drive-c", "sess-c", branch)
+        self.start_launch(run_2, repo_2, "high", wt, "drive-c", "sess-c", branch)
+        self.wait_for_file(started_1)
+        self.wait_for_file(started_2)
+
+        release_1.write_text("go\n")
+        release_2.write_text("go\n")
+        records = self.wait_for_cci_records(2)
+
+        by_out = {parse_exit_record(rec["argv"][-1])["out"]: rec for rec in records}
+        self.assertEqual(set(by_out), {str(run_1 / "agent.out"), str(run_2 / "agent.out")})
+
+        rec_1 = by_out[str(run_1 / "agent.out")]
+        rec_2 = by_out[str(run_2 / "agent.out")]
+        fields_1 = parse_exit_record(rec_1["argv"][-1])
+        fields_2 = parse_exit_record(rec_2["argv"][-1])
+
+        self.assertEqual(fields_1, {"repo": "example/gamma", "branch": branch, "worktree": str(wt), "exit": "0", "head": head, "out": str(run_1 / "agent.out")})
+        self.assertEqual(fields_2, {"repo": "example/gamma", "branch": branch, "worktree": str(wt), "exit": "7", "head": head, "out": str(run_2 / "agent.out")})
+        self.assertEqual(rec_1["argv"][rec_1["argv"].index("--kind") + 1], "done")
+        self.assertEqual(rec_2["argv"][rec_2["argv"].index("--kind") + 1], "blocked")
+
+        self.assertIn("tag=run-one", (run_1 / "agent.out").read_text())
+        self.assertNotIn("tag=run-two", (run_1 / "agent.out").read_text())
+        self.assertIn("tag=run-two", (run_2 / "agent.out").read_text())
+        self.assertNotIn("tag=run-one", (run_2 / "agent.out").read_text())
+
+        self.assertIn(str(run_1 / "agent.out"), (run_1 / "exit.out").read_text())
+        self.assertNotIn(str(run_2 / "agent.out"), (run_1 / "exit.out").read_text())
+        self.assertIn(str(run_2 / "agent.out"), (run_2 / "exit.out").read_text())
+        self.assertNotIn(str(run_1 / "agent.out"), (run_2 / "exit.out").read_text())
+
+    def test_repo_resolution_without_remote_and_local_remote_in_worktree(self) -> None:
+        wt_no_remote, _ = init_repo(
+            self.root / "repos/local-only",
+            branch="topic/v1.2",
+            remote_url=None,
+            worktree=self.root / "wt/unrelated-dir-name",
+        )
+        run_local, repo_local = self.run_setup(wt_no_remote, "topic/v1.2")
+        self.assertEqual(repo_local, "local-only")
+        self.assertTrue(run_local.is_dir())
+        self.assertTrue(run_local.name.startswith("local-only-topic-v1-2-"))
+
+        wt_file_remote, _ = init_repo(
+            self.root / "repos/file-backed",
+            branch="main",
+            remote_url="file:///tmp/synthetic-origin/file-backed.git",
+        )
+        run_file, repo_file = self.run_setup(wt_file_remote, "main")
+        self.assertEqual(repo_file, "file-backed")
+        self.assertTrue(run_file.is_dir())
+
+        long_branch = "feat/" + ("segment-" * 20) + "end"
+        run_long, repo_long = self.run_setup(wt_file_remote, long_branch)
+        self.assertEqual(repo_long, "file-backed")
+        self.assertTrue(run_long.is_dir())
+        self.assertLessEqual(len(run_long.name), 130)
+
+    def test_doc_removes_branch_only_path_and_routes_land_via_out(self) -> None:
+        text = DOC.read_text()
+        self.assertNotIn("<branch with / as ->", text)
+        self.assertIn("mktemp -d", text)
+        self.assertIn("terminal record's `out=` path", text)
+
+
+if __name__ == "__main__":
+    unittest.main()
