@@ -17,6 +17,8 @@ LIB = Path(__file__).resolve().parents[1] / "lib"
 def steps_beside_the_pass_run_in_it(monkeypatch: pytest.MonkeyPatch) -> None:
     """Every test reads what a pass's beside steps did once run_pass returns, outside the test of the threads themselves."""
     monkeypatch.setattr(supervisor, "BESIDE", False)
+    monkeypatch.setattr(supervisor, "BESIDE_ERRORS", {})
+    monkeypatch.setattr(supervisor, "RUNNING_STEPS", {})
 
 
 def pull(state: str = "OPEN", rollup: str | None = "PENDING", head: str = "abc", base: str = "main", branch: str = "feature") -> dict:
@@ -1121,8 +1123,9 @@ def test_a_pass_step_that_raises_stops_no_other_step(world: dict, monkeypatch: p
     landed = []
     monkeypatch.setattr(supervisor.lane_land, "spawn", lambda drive: landed.append(drive))
     monkeypatch.setattr(approve, "draw", lambda drive: (_ for _ in ()).throw(RuntimeError("HTTP Error 403: Forbidden")))
-    result = supervisor.run_pass(DRIVE)
-    assert landed == [DRIVE] and any("no Approve card was drawn: RuntimeError: HTTP Error 403" in error for error in result["errors"])
+    supervisor.run_pass(DRIVE)
+    assert landed == [DRIVE] and any("his Approve cards were not settled and drawn: RuntimeError: HTTP Error 403" in error for error in supervisor.beside_errors(DRIVE))
+    assert any("his Approve cards were not settled and drawn: RuntimeError: HTTP Error 403" in error for error in json.loads((store.drive_dir(DRIVE) / "supervisor.json").read_text())["errors"])
     assert "HTTP Error 403" in (store.drive_dir(DRIVE) / supervisor.ALERTS).read_text()
 
 
@@ -1364,7 +1367,7 @@ def test_replaying_the_ringo_thread_a_promised_pr_by_345_with_nothing_after_wake
 
     assert [item["kind"] for item in work.items(DRIVE) if item["subject"].startswith("promise ")] == ["ask"]
     supervisor.run_pass(DRIVE)
-    assert len(filed) == 1
+    assert filed == [] and [item["kind"] for item in work.items(DRIVE) if item["subject"].startswith("promise ")] == ["ask"]
 
 
 def test_each_pass_drops_expired_leases_and_rows_of_resources_the_queue_no_longer_grants(world: dict) -> None:
@@ -1762,15 +1765,15 @@ def test_an_overdue_defect_wakes_its_owning_lane_or_goes_back_to_its_owner_once_
 
     sent = []
     monkeypatch.setattr(owners, "send", lambda to, text: sent.append((to, text)))
-    opened("a")
-    ended("a", ["pr_merged:acme/app#7"])
-    lane_defect = audit.defect(DRIVE, "a waits on nothing", "a.log", "no producer", "a")
+    opened("lane-core")
+    ended("lane-core", ["pr_merged:acme/app#7"])
+    lane_defect = audit.defect(DRIVE, "lane-core waits on nothing", "lane-core.log", "no producer", "lane-core")
     tool_defect = audit.defect(DRIVE, "cards flood", "x.log", "no cap", "lane-voice")
     sent.clear()
     for path in (lane_defect, tool_defect):
         path.write_text(json.dumps(json.loads(path.read_text()) | {"at": store.stamp(store.now() - timedelta(hours=1))}))
     assert len(audit.remind(DRIVE, timedelta(minutes=30))) == 2
-    assert store.load(DRIVE, "a")["wait"]["fired_why"].startswith(f"OVERDUE defect {lane_defect.stem}")
+    assert store.load(DRIVE, "lane-core")["wait"]["fired_why"].startswith(f"OVERDUE defect {lane_defect.stem}")
     assert [to for to, _ in sent] == ["lane-voice"]
     assert audit.remind(DRIVE, timedelta(minutes=30)) == []
 
@@ -1840,7 +1843,8 @@ def test_a_lane_land_block_comes_off_with_a_note_once_its_prs_merge_and_check_st
     assert verbs.unblocked(DRIVE, "a", {"acme/app#56226"}, "they merged", "lane-land") == 0
     assert verbs.unblocked(DRIVE, "a", {"acme/app#56226", "acme/app#56293"}, "they merged", "lane-land") == 1
     assert [block["by"] for block in store.load(DRIVE, "a")["blocks"]] == ["owner"]
-    assert "unblocked, from lane-land" in store.note_path(DRIVE, "a").read_text()
+    assert "unblocked, from lane-land" in store.log_path(DRIVE, "a").read_text()
+    assert not any("BLOCKED" in line for line in supervisor.check(DRIVE)[1])
 
 
 def test_a_card_is_superseded_only_when_a_newer_card_asks_again_about_every_pr_of_it_still_open(world: dict, monkeypatch: pytest.MonkeyPatch) -> None:

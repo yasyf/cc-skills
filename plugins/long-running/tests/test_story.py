@@ -3,7 +3,8 @@ import time
 
 import pytest
 
-from drive import served, story
+from conftest import edit
+from drive import served, state, story
 
 ASKED = {"title": "Raise the limit?", "body": "Writes hit the bucket's cap.\n\n![The cap](/pics/cap.png)", "options": ["Raise it", "Shard it"], "recommended": "Raise it"}
 TOLD = {
@@ -19,6 +20,10 @@ UNSTAGED = "Not on staging: its staging test has not started"
 
 @pytest.fixture
 def writer(demo: str) -> story.Writer:
+    with edit(demo) as data:
+        for n in (41, 42):
+            key = f"demo-org/demo-app#{n}"
+            data["prs"][key] = state.new_pr(state.pr_url(key), "j1", "o1")
     return story.Writer(demo)
 
 
