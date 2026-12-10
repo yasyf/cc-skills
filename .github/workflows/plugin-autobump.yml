@@ -36,7 +36,8 @@ on:
 
 jobs:
   autobump:
-    runs-on: ubuntu-slim
+    # A release or lockstep check runs the plugin's own tests, which need a full runner.
+    runs-on: ${{ (inputs.release-check || inputs.lockstep-check) && 'ubuntu-latest' || 'ubuntu-slim' }}
     timeout-minutes: 6
     env:
       # TODO: drop once this job runs green on CPython 3.15; uv 0.13.0 defaults to 3.15.
