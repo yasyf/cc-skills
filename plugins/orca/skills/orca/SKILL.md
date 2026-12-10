@@ -344,9 +344,12 @@ Every Claude lane starts through `orca-worker-launch.sh`. A hand-run
 [Prepare and attach separately](#prepare-and-attach-separately), passes the
 lane variables itself, and a Claude session started some other way, such as
 `orca terminal create --command "claude …"`, starts with
-`env <each NAME=VALUE in lane.json's env> claude` and one `--settings` holding
-lane.json's `settings` and its `deniedTools` under `permissions.deny`, since
-Claude Code keeps only the last `--settings` and drops an invalid one whole.
+`env <each NAME=VALUE in lane.json's env> claude --allow-dangerously-skip-permissions --permission-mode bypassPermissions`
+and one `--settings` holding lane.json's `settings` and its `deniedTools` under
+`permissions.deny`, since Claude Code keeps only the last `--settings` and drops
+an invalid one whole. Every lane runs in bypass permissions, as the launcher
+starts it: a lane started in the default mode stops at a prompt nobody answers,
+and a message between it and a bypass root is held for approval.
 
 Start only the Model Context Protocol servers named in the task's allowlist.
 On Sprite, `WORKER_MCP_CONFIG` passes an inline JSON object for Claude or an
