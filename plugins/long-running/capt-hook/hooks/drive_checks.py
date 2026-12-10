@@ -422,8 +422,8 @@ def no_terminal_questions(evt: BaseHookEvent) -> HookResult | None:
         Input(command="gh pr view 1", session_id=NO_DRIVE, tool_use_id="toolu_unbound"): Allow(),
         Input(command='ccx vcs ship -m "Fix: x"', session_id=COORDINATOR, commands=HELD): Block(pattern="does no order's work itself"),
         Input(command='ccx vcs ship -m "Fix: x"', session_id=COORDINATOR, commands=HELD, tool_use_id="toolu_batched"): Block(pattern="does no order's work itself"),
-        Input(command="for j in j855 j966; do drive job replies $j --drive fixture | tail -5; done", session_id=COORDINATOR): Warn(pattern="providers that say whether it writes a release failed to load"),
-        Input(command="orca orchestration check --help", session_id=COORDINATOR): Warn(pattern="providers that say whether it writes a release failed to load"),
+        Input(command="for j in j855 j966; do drive job replies $j --drive fixture | tail -5; done", session_id=COORDINATOR): Warn(pattern="its release providers failed to load"),
+        Input(command="orca orchestration check --help", session_id=COORDINATOR): Warn(pattern="its release providers failed to load"),
     },
 )
 def landing_guard(evt: BaseHookEvent) -> HookResult | None:

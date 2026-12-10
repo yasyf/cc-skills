@@ -145,8 +145,7 @@ JOB_UNASKED = (
     " whether a Job may start on {cluster} now, and the Mac did not say: {error}. Run it again once it answers"
 )
 PROVIDERS_UNREAD = (
-    "landing_guard let `{command}` through unjudged: the providers that say whether it writes a release failed to load ({error}),"
-    " and a gate that cannot read its inputs lets the call go"
+    "landing_guard let `{command}` through unjudged: its release providers failed to load ({error})"
 )
 RELEASE_CANCEL = (
     "Refused on purpose: a drive job never cancels a release, one it started included, however wide its plan reads, by his"
