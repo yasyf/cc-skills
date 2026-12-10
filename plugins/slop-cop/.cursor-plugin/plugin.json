@@ -1,6 +1,6 @@
 {
   "name": "slop-cop",
-  "version": "0.1.75",
+  "version": "0.1.78",
   "description": "Run the slop-cop CLI on a file (or stdin) to detect LLM-generated prose tells, and report the violations. Resolves the version-exact binary through binrun from the committed bin/slop-cop.binrun descriptor, pre-warmed on session start.",
   "author": {
     "name": "Yasyf Mohamedali"

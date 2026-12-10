@@ -11,7 +11,7 @@
       "name": "slop-cop",
       "source": "plugins/slop-cop",
       "description": "Run slop-cop on a file to catch LLM-generated prose tells.",
-      "version": "0.1.75"
+      "version": "0.1.78"
     },
     {
       "name": "codex",
