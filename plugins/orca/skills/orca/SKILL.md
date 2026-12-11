@@ -52,9 +52,7 @@ through the Sonnet `orca:cursor-local` subagent, which launches it and opens its
 Never run its steps inline. A session that started before this plugin shipped the
 subagent has no such type in its agent list, and a named spawn of it silently runs
 a generic agent instead, so that session spawns a Sonnet `general-purpose` agent told
-to follow this plugin's `agents/cursor-local.md` as its system prompt. Either way the
-session runs `cci subscribe` before the first launch, since the agent's progress and
-exit reach it only over its cci channel.
+to follow this plugin's `agents/cursor-local.md` as its system prompt.
 Claude and Codex lanes, and test workers, default to an unused preinstalled remote agents
 workspace for the configured provider (`boat` by default, from `.orca.json` `provider` or `provider:` in the cc-remote config; `sprites` and `namespace` remain available). The launcher claims it exclusively, refreshes the requested ref
 shallowly, prepares the agent, and attaches the native Task in one invocation.
