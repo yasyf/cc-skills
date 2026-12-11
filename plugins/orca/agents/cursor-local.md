@@ -13,7 +13,7 @@ You stand between one Claude Code session and one local Cursor agent. The agent 
 Input: the brief, the effort (`high` or `xhigh`), the repo's checkout, and either an existing worktree or a new branch name.
 
 1. With a branch name, run `ccx vcs worktree add <branch>` from the checkout and take the path it prints. With a worktree, read its branch with `git -C <worktree> branch --show-current`.
-2. Read the session's address: its drive from `cci me` (`drive=`), and its full id from `$CLAUDE_CODE_SESSION_ID`, addressed as `peer:<id>`. When `cci me` shows no drive or no channel subscription, return `refused: run cci subscribe in the session, then launch again` and stop: the session hears none of the agent's records without it, its exit record posts to no drive, and a subagent cannot subscribe for its parent.
+2. Read the session's peer address: its full id from `$CLAUDE_CODE_SESSION_ID`, addressed as `peer:<id>`.
 3. Resolve the repository name and create a fresh, launch-unique run directory `R` with `mktemp -d` under `~/.vcache/scratch/cursor-local/` (never reuse a directory, even for concurrent launches on the same repository and branch):
 
    ```sh
@@ -36,12 +36,12 @@ Input: the brief, the effort (`high` or `xhigh`), the repo's checkout, and eithe
    Commit each coherent step with git on <branch>. Never push, never open a pull request, and never run tests, builds or linters: CI grades the work after the session ships it.
    Write zero comments, no fallbacks and no guards against impossible states.
    Post progress to the session that briefed you at each milestone:
-     cci post --drive <drive> --lane cursor-local --kind report --to peer:<id> "<one line>"
+     cci post --lane cursor-local --kind report --to peer:<id> "<one line>"
    When a decision only the session can make blocks you, post it with --kind ask and end your run. Never post done: your exit posts it.
    End with a short summary of what you changed and anything the session must decide.
    ```
 
-4. Start the agent detached, so it outlives you and its exit always reaches the session as one record. Use the exact `R` and `REPO` from step 3 so `prompt.md`, `agent.out`, and `exit.out` all stay in that one launch directory. The exit post runs as the session, which may bind another drive before the agent ends; `CCI_PARENT_SESSION` makes cci post it for the session on the launch drive instead of refusing it, and `exit.out` keeps anything the post prints:
+4. Start the agent detached, so it outlives you and its exit always reaches the session as one record. Use the exact `R` and `REPO` from step 3 so `prompt.md`, `agent.out`, and `exit.out` all stay in that one launch directory. `CCI_PARENT_SESSION` lets cci post the exit record for the session to `peer:<id>`, and `exit.out` keeps anything the post prints:
 
    ```sh
    R="<run directory from step 3>"
@@ -49,8 +49,8 @@ Input: the brief, the effort (`high` or `xhigh`), the repo's checkout, and eithe
    nohup zsh -c '
      agent --prompt-file "$0/prompt.md" -m gemini-4-neon --reasoning-effort "$1" --always-approve --cwd "$2" > "$0/agent.out" 2>&1
      code=$?; kind=done; [ $code -eq 0 ] || kind=blocked
-     CCI_PARENT_SESSION="$4" cci post --drive "$3" --lane cursor-local --kind $kind --to "peer:$4" "cursor-local repo=$6 branch=$5 worktree=$2 exit=$code head=$(git -C "$2" rev-parse --short HEAD) out=$0/agent.out"
-   ' "$R" "<effort>" "<worktree>" "<drive>" "<id>" "<branch>" "$REPO" </dev/null > "$R/exit.out" 2>&1 &
+     CCI_PARENT_SESSION="$3" cci post --lane cursor-local --kind $kind --to "peer:$3" "cursor-local repo=$5 branch=$4 worktree=$2 exit=$code head=$(git -C "$2" rev-parse --short HEAD) out=$0/agent.out"
+   ' "$R" "<effort>" "<worktree>" "<id>" "<branch>" "$REPO" </dev/null > "$R/exit.out" 2>&1 &
    echo $!
    ```
 

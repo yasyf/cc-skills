@@ -150,7 +150,6 @@ class CursorLocalLauncherTests(unittest.TestCase):
         repo: str,
         effort: str,
         worktree: Path,
-        drive: str,
         session_id: str,
         branch: str,
     ) -> int:
@@ -160,7 +159,6 @@ class CursorLocalLauncherTests(unittest.TestCase):
             .replace('"<repo from step 3>"', json.dumps(repo))
             .replace('"<effort>"', json.dumps(effort))
             .replace('"<worktree>"', json.dumps(str(worktree)))
-            .replace('"<drive>"', json.dumps(drive))
             .replace('"<id>"', json.dumps(session_id))
             .replace('"<branch>"', json.dumps(branch))
         )
@@ -218,10 +216,10 @@ class CursorLocalLauncherTests(unittest.TestCase):
         (run_a / "prompt.md").write_text(prompt_a)
         (run_b / "prompt.md").write_text(prompt_b)
 
-        self.start_launch(run_a, repo_a, "high", wt_a, "drive-1", "sess-1", branch)
+        self.start_launch(run_a, repo_a, "high", wt_a, "sess-1", branch)
         self.wait_for_file(started_a)
 
-        self.start_launch(run_b, repo_b, "xhigh", wt_b, "drive-1", "sess-1", branch)
+        self.start_launch(run_b, repo_b, "xhigh", wt_b, "sess-1", branch)
         self.wait_for_file(started_b)
 
         release_b.write_text("go\n")
@@ -239,8 +237,8 @@ class CursorLocalLauncherTests(unittest.TestCase):
         self.assertEqual(set(by_repo), {"example/alpha", "example/beta"})
 
         a = by_repo["example/alpha"]
-        self.assertEqual(a["rec"]["argv"][:8], ["post", "--drive", "drive-1", "--lane", "cursor-local", "--kind", "done", "--to"])
-        self.assertEqual(a["rec"]["argv"][8], "peer:sess-1")
+        self.assertEqual(a["rec"]["argv"][:6], ["post", "--lane", "cursor-local", "--kind", "done", "--to"])
+        self.assertEqual(a["rec"]["argv"][6], "peer:sess-1")
         self.assertEqual(a["fields"]["branch"], branch)
         self.assertEqual(a["fields"]["worktree"], str(wt_a))
         self.assertEqual(a["fields"]["exit"], "0")
@@ -248,8 +246,8 @@ class CursorLocalLauncherTests(unittest.TestCase):
         self.assertEqual(a["fields"]["out"], str(run_a / "agent.out"))
 
         b = by_repo["example/beta"]
-        self.assertEqual(b["rec"]["argv"][:8], ["post", "--drive", "drive-1", "--lane", "cursor-local", "--kind", "blocked", "--to"])
-        self.assertEqual(b["rec"]["argv"][8], "peer:sess-1")
+        self.assertEqual(b["rec"]["argv"][:6], ["post", "--lane", "cursor-local", "--kind", "blocked", "--to"])
+        self.assertEqual(b["rec"]["argv"][6], "peer:sess-1")
         self.assertEqual(b["fields"]["branch"], branch)
         self.assertEqual(b["fields"]["worktree"], str(wt_b))
         self.assertEqual(b["fields"]["exit"], "2")
@@ -312,8 +310,8 @@ class CursorLocalLauncherTests(unittest.TestCase):
         (run_1 / "prompt.md").write_text(prompt_1)
         (run_2 / "prompt.md").write_text(prompt_2)
 
-        self.start_launch(run_1, repo_1, "high", wt, "drive-c", "sess-c", branch)
-        self.start_launch(run_2, repo_2, "high", wt, "drive-c", "sess-c", branch)
+        self.start_launch(run_1, repo_1, "high", wt, "sess-c", branch)
+        self.start_launch(run_2, repo_2, "high", wt, "sess-c", branch)
         self.wait_for_file(started_1)
         self.wait_for_file(started_2)
 
@@ -376,6 +374,14 @@ class CursorLocalLauncherTests(unittest.TestCase):
         self.assertNotIn("<branch with / as ->", text)
         self.assertIn("mktemp -d", text)
         self.assertIn("terminal record's `out=` path", text)
+
+    def test_doc_has_no_drive_requirement_or_refusal(self) -> None:
+        text = DOC.read_text()
+        self.assertNotIn("--drive", text)
+        self.assertNotIn("cci me", text)
+        self.assertNotIn("refused:", text)
+        self.assertNotIn("drive", text.lower())
+        self.assertIn("$CLAUDE_CODE_SESSION_ID", text)
 
 
 if __name__ == "__main__":
