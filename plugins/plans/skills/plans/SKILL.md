@@ -15,7 +15,7 @@ Keep plans scannable and grounded in code actually read:
 - **Workflow Plan** *(only when work fans out across parallel lanes)*: one line on what the main agent handles, then a `Phase | Shape | Agents | Blocks on | Verification` table naming each lane's deliverable, dependency (`Blocks on`), and gating check. Omit this section for single-agent work.
 - **Verification**: led by each bug's regression test and the command that runs it, then the other exact commands, tests, and observable behavior.
 
-The deliverable is the fix and the test that proves it, not the finding. If a fix step cannot be written because code has not been read, read the code in plan mode before `ExitPlanMode` (delegate wide multi-file research only when it genuinely pays off). Phase intermediates may be broken; only the final state must cohere, so skip throwaway shims and interphase adapters.
+The deliverable is the fix and the test that proves it, not the finding. If a fix step cannot be written because code has not been read, launch read-only `Agent`s in plan mode to read it and return facts with paths, and write the step from their answers before `ExitPlanMode`; the planning session itself reads only the plan, the owner's words and those answers. Phase intermediates may be broken; only the final state must cohere, so skip throwaway shims and interphase adapters.
 
 ## A code review re-enters plan mode
 
