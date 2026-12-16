@@ -5,18 +5,18 @@ in; this file is how to execute it well.
 
 ## cc-ui page
 
-1. Compose `{title, summary, glance, blocks}` from cc-ui's kinds. The `ui` pack
-   reference (`cc-present pack list` prints its path) and cc-ui's README give
-   each kind's fields; pick the kind that draws the content (a `compare` for
-   two options, a `diagram` for an architecture, a `chart` for numbers, a
+1. Write the bare document, `{title, summary, glance, blocks}`, to a file.
+   cc-ui's README and the cc-ui plugin's skill give each kind's fields; pick
+   the kind that draws the content (a `compare` for two options, a `diagram`
+   for an architecture, a `chart` for numbers, a `path` for steps to follow, a
    `custom` applet for something the reader should play with) over prose in a
    `text` block.
-2. Wrap it as one block, `{"id": ..., "type": "ui.page", ...the document}`,
-   check it with `cc-present update-block <file> --dry-run`, then add it to the
-   session's board with `update-block` (`cc-present start` opens one when there
-   is none) and link the board's URL.
-3. Revising the same block id redraws the page in place, so a page that tracks
-   live work stays one link.
+2. Run `cc-present show <file>` and give the reader the `url:` it prints, or
+   the `tailnet:` link for a reader on another device. It opens the page, or
+   adds it to the board the session already has open without touching the
+   verdicts there, and serves any local image or video the document names.
+3. Running it again on the same file updates the page in place, so a page that
+   tracks live work stays one link.
 
 A page is right when the content fits cc-ui's kinds. A bespoke visual design
 those kinds cannot draw goes to an Artifact page.

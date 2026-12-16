@@ -32,7 +32,7 @@ When a feature spanning several PRs becomes usable, ask:
 Put together a demo page for the runs-list filters
 ```
 
-`demo` composes a cc-ui page with the latest video, a "Try it" path, a diagram of how the parts connect, and the PRs as change cards, stores its source in cc-notes, and shows it on a cc-present board. Each later PR in the project updates the page when it lands.
+`demo` composes a cc-ui page with the latest video, a "Try it" path, a diagram of how the parts connect, and the PRs as change cards, stores its source in cc-notes, and opens it with `cc-present show`. Each later PR in the project updates the page when it lands.
 
 ## What's inside
 
