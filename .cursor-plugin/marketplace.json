@@ -119,7 +119,7 @@
       "name": "plans",
       "source": "plugins/plans",
       "description": "Write a plan in plan mode with code-grounded fix steps and a workflow table, and answer a code review that re-enters plan mode with every comment carried verbatim.",
-      "version": "0.1.3"
+      "version": "0.1.4"
     }
   ]
 }
