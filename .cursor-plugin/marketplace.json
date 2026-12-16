@@ -4,7 +4,7 @@
     "name": "Yasyf Mohamedali"
   },
   "metadata": {
-    "description": "Small, focused agent skills: prose linting (slop-cop), second opinions (codex), delivery surface dispatch (show), PR opening and watch (open-pr), architecture design docs (design-doc), incident retrospectives (incident-retro), live dashboards (live-dashboard), long-running drives (long-running), planning (plans), docs writing (writing-docs), repo scaffolding (repo-bootstrap), image generation (gen-image), GitHub profile READMEs (gh-profile), summaries sidecars (repo-summaries), animated CLI demos (cli-demo), and authenticated browser sessions (agent-browser-with-cookies)."
+    "description": "Small, focused agent skills: prose linting (slop-cop), second opinions (codex), delivery surface dispatch (show), PR demos and project demo pages (demo), PR opening and watch (open-pr), architecture design docs (design-doc), incident retrospectives (incident-retro), live dashboards (live-dashboard), long-running drives (long-running), planning (plans), docs writing (writing-docs), repo scaffolding (repo-bootstrap), image generation (gen-image), GitHub profile READMEs (gh-profile), summaries sidecars (repo-summaries), animated CLI demos (cli-demo), and authenticated browser sessions (agent-browser-with-cookies)."
   },
   "plugins": [
     {
@@ -70,8 +70,14 @@
     {
       "name": "show",
       "source": "plugins/show",
-      "description": "Choose the right surface before delivering to the human — prose, AskUserQuestion/AskQuestion, a static Artifact page or Cursor Canvas (WriteCanvas), or a live cc-present board.",
-      "version": "0.2.4"
+      "description": "Choose the right surface before delivering to the human — prose, AskUserQuestion/AskQuestion, a cc-ui page, a static Artifact page or Cursor Canvas (WriteCanvas), or a live cc-present board.",
+      "version": "0.2.5"
+    },
+    {
+      "name": "demo",
+      "source": "plugins/demo",
+      "description": "Record a demo video of any change someone can watch work and link it from its pull request without holding the PR, and keep one live cc-ui demo page per project with its video, a path to try it, an architecture diagram, and its PRs as cards.",
+      "version": "0.1.0"
     },
     {
       "name": "design-doc",
@@ -107,7 +113,7 @@
       "name": "open-pr",
       "source": "plugins/open-pr",
       "description": "Open a PR in the repo's own voice — guidelines and template from ccx, house style scouted from recent human-authored merged PRs, OSS politeness and standards pass, shipped via ccx vcs ship (or ManagePullRequest + cursor-subscriptions on Cursor Cloud Agents).",
-      "version": "0.6.23"
+      "version": "0.6.24"
     },
     {
       "name": "plans",

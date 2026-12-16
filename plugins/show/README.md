@@ -17,7 +17,7 @@ Prerequisites:
   claude plugin marketplace add yasyf/cc-present
   claude plugin install cc-present@cc-present
   ```
-- Without `cc-present` installed, board deliverables degrade to an Artifact page for the content paired with `AskUserQuestion` for the verdicts
+- Without `cc-present` installed, cc-ui page and board deliverables degrade to an Artifact page for the content paired with `AskUserQuestion` for the verdicts
 
 ## Use it
 
@@ -27,7 +27,7 @@ When a comparison or architecture breakdown is about to exceed a screen of struc
 Show me the options for the cache eviction policy
 ```
 
-`show` evaluates the deliverable before responding. A direct answer that fits in about a screen stays in chat prose, and a single decision with two to four discrete options and nothing to inspect uses `AskUserQuestion`. When the response is a read-only report, comparison, walkthrough, architecture overview, or data visualization exceeding a screen of structured text, `show` loads Claude Code's bundled `artifact-design` skill and `dataviz` for charts to render a static Artifact page. If you explicitly ask for plain text, plain text wins.
+`show` evaluates the deliverable before responding. A direct answer that fits in about a screen stays in chat prose, and a single decision with two to four discrete options and nothing to inspect uses `AskUserQuestion`. When the response is a read-only report, comparison, walkthrough, architecture overview, or data visualization exceeding a screen of structured text, `show` composes a cc-ui page from cc-ui's block kinds and shows it on a `cc-present` board, and falls back to a static Artifact page, built with Claude Code's bundled `artifact-design` skill and `dataviz` for charts, when the content needs a design those kinds lack. A change or project to demonstrate goes to the `demo` skill. If you explicitly ask for plain text, plain text wins.
 
 When you need to record per-item verdicts across a batch of findings or drafts instead of typing choices into chat, ask:
 

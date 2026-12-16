@@ -1,0 +1,10 @@
+{
+  "name": "demo",
+  "description": "Record a demo video of any change someone can watch work and link it from its pull request without holding the PR, and keep one live cc-ui demo page per project with its video, a path to try it, an architecture diagram, and its PRs as cards.",
+  "version": "0.1.0",
+  "author": {
+    "name": "Yasyf Mohamedali",
+    "url": "https://github.com/yasyf"
+  },
+  "license": "MIT"
+}
