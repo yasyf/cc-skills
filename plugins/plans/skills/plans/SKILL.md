@@ -10,12 +10,12 @@ description: The shape of a plan written in plan mode, and how to respond when a
 Keep plans scannable and grounded in code actually read:
 
 - **Context**: the problem, what prompted it, and the intended outcome as a tight problem statement. Diagnosis beyond what the fixes need goes to `cc-notes`.
-- **Approach**: the recommended approach as ordered steps naming the critical files and existing utilities to reuse. Every issue raised maps to a code-grounded fix step with named files and symbols.
+- **Approach**: the recommended approach as ordered steps naming the critical files and existing utilities to reuse. Every issue raised maps to a code-grounded fix step with named files and symbols. A step that fixes a bug also names its regression test: one that drives the input, sequence or state that triggered the bug as it was observed, asserts the behavior that went wrong, and fails on the code before the fix. A test of the new behavior that would pass on the broken code is not one.
 - **Potential Pitfalls**: sharp edges, ordering constraints, and gotchas specific to this work, one bullet each.
 - **Workflow Plan** *(only when work fans out across parallel lanes)*: one line on what the main agent handles, then a `Phase | Shape | Agents | Blocks on | Verification` table naming each lane's deliverable, dependency (`Blocks on`), and gating check. Omit this section for single-agent work.
-- **Verification**: exact commands, tests, and observable behavior.
+- **Verification**: led by each bug's regression test and the command that runs it, then the other exact commands, tests, and observable behavior.
 
-The deliverable is the fix, not the finding. If a fix step cannot be written because code has not been read, read the code in plan mode before `ExitPlanMode` (delegate wide multi-file research only when it genuinely pays off). Phase intermediates may be broken; only the final state must cohere, so skip throwaway shims and interphase adapters.
+The deliverable is the fix and the test that proves it, not the finding. If a fix step cannot be written because code has not been read, read the code in plan mode before `ExitPlanMode` (delegate wide multi-file research only when it genuinely pays off). Phase intermediates may be broken; only the final state must cohere, so skip throwaway shims and interphase adapters.
 
 ## A code review re-enters plan mode
 
