@@ -74,6 +74,8 @@ Use **LSP** and direct file verification for exhaustive structural sets (every c
 
 **Writing docs.** When writing or revising docs, a README, a tutorial, a how-to, or reference, use the `writing-docs` skill (Diataxis modes, voice rules, and runnable code-sample rules) and run `slop-cop check <file> --lang=markdown` before you finish (slop-cop is a Go binary; if it's not on PATH, run the `/slop-cop-check` skill — never `uvx slop-cop`).
 
+**Demos.** A change someone can watch work gets a demo video linked from its PR, recorded once the PR is open and never a reason to hold it open or unmerged, and each project keeps one live cc-ui demo page; the `demo` skill says when and how.
+
 **Version control.** Commits stay atomic and scoped — one logical change each. In colocated `jj` repos, prefer `jj` over raw `git`, and use `ccx vcs ship -m "<msg>" [paths...]` for the routine commit, push, and CI-watch cycle (path arguments and `--skip-hunk` / `--only-hunk` commit cleanly in shared working copies). Prefer native GitHub stacks (`ccx.stack=github`) over legacy Graphite; `ccx vcs info` shows the active lane, and `ccx vcs stack restack` / `submit` manage stacked branches.
 
 **Watch CI after every push.** A push is not done until every CI run on the pushed commit is green. `ccx vcs ship` watches runs automatically; for manual pushes, watch with `gh run watch --exit-status`. Fix mechanical CI failures (lint, format, vet) forward in an immediate follow-up commit rather than leaving a red run behind; escalate only failures requiring a design or owner decision.
