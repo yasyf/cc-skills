@@ -1,6 +1,6 @@
 ---
 name: show
-description: Choose the right surface before delivering anything to the human — plain prose, `AskUserQuestion` or `AskQuestion`, a static Artifact page or Cursor Canvas (`WriteCanvas`), or a live cc-present board — and present instead of dumping walls of text. Use when about to deliver findings, a review, a report, a comparison, a plan, or a set of options; when the user says "show me", "present this", or "which one"; or at any moment the response is about to exceed a screen of structured text.
+description: Choose the right surface before delivering anything to the human — plain prose, `AskUserQuestion` or `AskQuestion`, a cc-ui page, a static Artifact page or Cursor Canvas (`WriteCanvas`), a live cc-present board, or a demo of a change — and present instead of dumping walls of text. Use when about to deliver findings, a review, a report, a comparison, a plan, or a set of options; when the user says "show me", "present this", or "which one"; or at any moment the response is about to exceed a screen of structured text.
 ---
 
 # Show: pick the surface before you deliver
@@ -18,7 +18,8 @@ Classify the deliverable first; the surface follows.
 |---|---|---|
 | Direct answer, linear reasoning, fits in about a screen | Chat prose | Write it and stop. No surface beats a good paragraph. |
 | One decision, 2–4 discrete options, nothing to inspect | `AskUserQuestion` / `AskQuestion` | Concrete picks, related questions batched into one call. Use `AskUserQuestion` in Claude Code (with option previews for visual picks) and `AskQuestion` in Cursor. |
-| Read-only: a report, comparison, walkthrough, architecture overview, or data visualization | Static Artifact page / Cursor Canvas (`WriteCanvas`) | In Claude Code, load `artifact-design` FIRST (bundled — it calibrates visual treatment), write HTML, and publish with the Artifact tool (plus `dataviz` for charts). In Cursor IDE and Cloud Agents, read the `canvas` skill and publish a self-contained React app with `WriteCanvas`. |
+| Read-only: a report, comparison, walkthrough, status of several things, architecture overview, or data visualization | cc-ui page, else a static Artifact page / Cursor Canvas (`WriteCanvas`) | In Claude Code, compose a cc-ui document from its kinds (story, compare, before_after, table, diagram, chart, cards, change, custom) and show it as one `ui.page` block on a cc-present board. When the content needs a design those kinds lack, load `artifact-design` first (bundled — it calibrates visual treatment), write HTML, and publish with the Artifact tool (plus `dataviz` for charts). In Cursor IDE and Cloud Agents, read the `canvas` skill and publish a self-contained React app with `WriteCanvas`. |
+| A change or project someone can watch work: what it does, how to try it, how its parts fit | Demo video plus the project's cc-ui page | Defer to the `demo` skill: it links the video from the PR and keeps the project's page current. |
 | Per-item human verdicts: approve N items, pick between drafts, give structured feedback, gate a sign-off | cc-present live board | Defer wholly to `cc-present:present`: compose typed JSON blocks (never hand-written HTML). In Claude Code, serve on localhost with channel events; in Cursor IDE, render in the `cc-present` MCP App inline in chat; on Cursor Cloud Agents, run the `cc-present` daemon with its Slack mirror and steer API. |
 
 ## Tie-breakers
@@ -36,7 +37,7 @@ back into chat ("card 14, option B") are the failure mode this skill exists to e
 ## Dependencies
 
 `artifact-design` and `dataviz` ship inside Claude Code; invoke them with the
-Skill tool, nothing to install. The board surface needs the cc-present plugin —
+Skill tool, nothing to install. The board and cc-ui page surfaces need the cc-present plugin —
 if `cc-present:present` is not in your skill list, install it:
 
 ```
@@ -44,7 +45,7 @@ claude plugin marketplace add yasyf/cc-present
 claude plugin install cc-present@cc-present
 ```
 
-(Settings-file equivalent: `extraKnownMarketplaces: {"cc-present": {"source": {"source": "github", "repo": "yasyf/cc-present"}, "autoUpdate": true}}` plus `enabledPlugins: {"cc-present@cc-present": true}`.) If it cannot be installed, degrade deliberately: an Artifact page (or Cursor Canvas) carries the content and `AskUserQuestion` or `AskQuestion` collects the verdicts.
+(Settings-file equivalent: `extraKnownMarketplaces: {"cc-present": {"source": {"source": "github", "repo": "yasyf/cc-present"}, "autoUpdate": true}}` plus `enabledPlugins: {"cc-present@cc-present": true}`.) If it cannot be installed, degrade deliberately: an Artifact page (or Cursor Canvas) carries a page's or board's content and `AskUserQuestion` or `AskQuestion` collects the verdicts.
 
 ## Cursor (IDE, Cloud Agents, cursor-agent)
 
@@ -59,7 +60,7 @@ Per-surface mechanics live in [reference/surfaces.md](reference/surfaces.md).
 ## Anti-patterns
 
 - Three or more options as numbered prose ending "which one?" — that was a board, or AskUserQuestion when the options are simple.
-- A report written to a scratch `.md`/`.html` with "open it and let me know" — that was an Artifact page.
+- A report written to a scratch `.md`/`.html` with "open it and let me know" — that was a cc-ui page, or an Artifact page when its design needed one.
 - Re-listing in chat what the board or page already shows — link it, don't mirror it.
 - Two surfaces carrying one deliverable. Pick one.
 - Parking on a board waiting for clicks — the loop is live; keep working.

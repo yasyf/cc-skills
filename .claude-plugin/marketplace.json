@@ -112,8 +112,14 @@
         "path": "plugins/show",
         "ref": "show--v0.2.4"
       },
-      "description": "Choose the right surface before delivering to the human — prose, AskUserQuestion, a static Artifact page, or a live cc-present board.",
+      "description": "Choose the right surface before delivering to the human — prose, AskUserQuestion, a cc-ui page, a static Artifact page, or a live cc-present board.",
       "version": "0.2.4"
+    },
+    {
+      "name": "demo",
+      "source": "./plugins/demo",
+      "description": "Record a demo video of any change someone can watch work and link it from its pull request without holding the PR, and keep one live cc-ui demo page per project with its video, a path to try it, an architecture diagram, and its PRs as cards.",
+      "version": "0.1.0"
     },
     {
       "name": "design-doc",

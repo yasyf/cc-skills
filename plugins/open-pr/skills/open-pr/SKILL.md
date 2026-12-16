@@ -68,7 +68,7 @@ If the user has a local `wlm` profile and you want to match their voice on a lon
 
 ## Write
 
-Title, body, and commit subjects follow the style card at its stated confidence; the PR template, where one exists, is the body's skeleton. A number wherever an adjective would otherwise grade the change: a reviewer verifies "40ms off cold boot" and discounts "much faster".
+Title, body, and commit subjects follow the style card at its stated confidence; the PR template, where one exists, is the body's skeleton. When someone can watch the change work, its demo video belongs in the body's example section: ship without it, then load the `demo` skill to film it and add the link, before or after the merge. A number wherever an adjective would otherwise grade the change: a reviewer verifies "40ms off cold boot" and discounts "much faster".
 
 <examples>
 <example label="oversells">
