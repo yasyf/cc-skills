@@ -30,4 +30,4 @@
 
 **Writing docs.** When writing or revising docs, a README, a tutorial, a how-to, or reference, use the `writing-docs` skill (Diataxis modes, voice rules, and runnable code-sample rules) and run `slop-cop check <file> --lang=markdown` before you finish (slop-cop is a Go binary; if it's not on PATH, run the `/slop-cop-check` skill — never `uvx slop-cop`).
 
-**Demos.** A change someone can watch work gets a demo video linked from its PR, recorded once the PR is open and never a reason to hold it open or unmerged, and each project keeps one live cc-ui demo page; the `demo` skill says when and how.
+**Demos.** When watching a change work would show its reviewer something the diff and its example cannot, record a demo once the PR is open, never holding the PR for it, and keep the project's live cc-ui demo page current; the `demo` skill says when a video earns its place and where it goes.
