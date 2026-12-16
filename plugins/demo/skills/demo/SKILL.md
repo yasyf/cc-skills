@@ -83,8 +83,9 @@ path) and in cc-ui's README. A page carries:
 
 - `glance`: where the project stands and what comes next.
 - `video`: the latest end-to-end demo, with `chapters` for its steps.
-- A `text` block titled "Try it": a numbered list with the URL or command, who
-  can use it today, and what to look for at each step.
+- A `path` block titled "Try it", whose inline `steps` each carry a `label`,
+  the URL or command and what to look for in `text`, and an `image` of what
+  the reader should see; its first step says who can use it today.
 - `diagram`: an `arch` document of the parts and how data moves between them,
   or Mermaid `source` for a flow.
 - One `change` card per PR, with its repo, number, status and a `lead` of why,
@@ -102,7 +103,11 @@ visible change, `chart` for a measured one, `timeline` for its history, or a
   "blocks": [
     { "kind": "video", "title": "Filtering runs", "src": "https://demos.acme.dev/pr-412-filter-bar.webm",
       "chapters": [{ "at": 0, "label": "Open the list" }, { "at": 6, "label": "Filter by owner" }] },
-    { "kind": "text", "title": "Try it", "text": "1. Open `/runs` as the staging test account.\n2. Pick **Failed** in the status filter: only failed runs remain.\n3. Clear it: the full list returns." },
+    { "kind": "path", "title": "Try it", "steps": [
+      { "label": "Open the runs list", "text": "Open `/runs` as the staging test account." },
+      { "label": "Filter by status", "text": "Pick **Failed**: only failed runs remain.",
+        "image": { "src": "./failed-filter.png", "alt": "Runs list showing only failed runs" } },
+      { "label": "Clear the filter", "text": "The full list returns." } ] },
     { "kind": "diagram", "title": "How a filter reaches the query", "format": "mermaid",
       "source": "flowchart LR\n  A[Filter bar] --> B[URL params] --> C[List API] --> D[(Runs table)]" },
     { "kind": "change", "repo": "acme/app", "number": 412, "title": "Filter bar on the runs list", "status": "Merged", "tone": "good",
@@ -114,8 +119,9 @@ visible change, `chart` for a measured one, `timeline` for its history, or a
 The document is the page's source, kept where the next session finds it: a
 cc-notes doc titled "<project> demo page", whose `when` is "a PR for <project>
 lands" and whose body is the JSON (`doc_add` once, `doc_edit` on each update,
-`doc_search` to find it). Show it on a cc-present board as one block of type
-`ui.page` carrying the document's fields (`cc-present update-block <file>
---dry-run` validates it first), or with `ccu page <subject> '<json>'` when the
-work runs under ccu (`--page <id>` revises that page in place). Give the owner
-the page's link and the video's link in one line.
+`doc_search` to find it). To show it, write that JSON to a file and run
+`cc-present show <file>`, which opens the page, serves the images and videos
+it names from local paths, and prints its link; running it again on the same
+file updates the page in place. When the work runs under ccu, `ccu page
+<subject> '<json>'` shows it there instead (`--page <id>` revises that page in
+place). Give the owner the page's link and the video's link in one line.
