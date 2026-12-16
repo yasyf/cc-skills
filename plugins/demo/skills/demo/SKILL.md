@@ -1,32 +1,36 @@
 ---
 name: demo
-description: Record a demo video of a change someone can watch work and link it from the change's pull request after the PR is open, never holding the PR open or unmerged for it, and keep one live cc-ui demo page per project, with its latest video, a numbered path to try it, an architecture diagram, and a card for each of its PRs, current as those PRs land. Use when writing a PR body for a change with visible behavior (a screen, a command and its output, a request and its response, a job's effect), after opening or merging such a PR, when a feature or tool spanning several PRs first becomes usable or gains a PR, and when the user asks for a demo, a video, a walkthrough, or how to try something.
+description: Decide whether a short demo video would show a pull request's reviewer something its diff and example cannot, and when it would, record it once the PR is open and attach it where the repo keeps recordings, never holding the PR open or unmerged for it; and keep one live cc-ui demo page per project, with its latest video, a path to try it, an architecture diagram, and a card for each of its PRs, current as those PRs land. Use when writing a PR body for a change with visible behavior (a screen, a command and its output, a request and its response, a job's effect), after opening or merging such a PR, when a feature or tool spanning several PRs first becomes usable or gains a PR, and when the user asks for a demo, a video, a walkthrough, or how to try something.
 allowed-tools: Bash, Read, Write, Edit, Skill
 ---
 
 # Demo: show the change working
 
 A reviewer trusts a change they have watched work, and the owner of a project
-wants one place that shows what it does today and how to try it. So every
-change someone can watch gets a short video linked from its pull request, and
-every project gets one live page. Both follow the PR: open it, get it reviewed
-and merge it on the usual schedule, and attach the demo whenever it is ready,
-before or after the merge.
+wants one place that shows what it does today and how to try it. A video is
+worth making when watching the change shows something its diff and the PR's
+example cannot, and every project keeps one live page. Both follow the PR:
+open it, get it reviewed and merge it on the usual schedule, and add the demo
+whenever it is ready, before or after the merge.
 
-## Which changes get a demo
+## When a video earns its place
 
-A change is demonstrable when someone can watch it do something: a screen or
-page, a command and its output, an API call and its response, a job and the
-effect it leaves. The video shows that behavior.
+Whether to film is the author's call. A video earns its place when the change
+is behavior that unfolds over time or across steps, such as an interaction,
+an animation, a flow through several screens, or output that streams, which
+a screenshot, a before/after pair or a code example cannot carry. Skip it when
+a reviewer reads the change faster than they could watch it.
 
 <examples>
-<example label="demonstrable">
-"Adds a filter bar to the runs list."
-A viewer can watch the filter narrow the list, so the PR gets a video.
+<example label="film it">
+"Adds drag-to-reorder on the runs list."
+The change is the motion: a still shows neither the drag nor the drop, so a
+short video shows the reviewer what the diff cannot.
 </example>
-<example label="not demonstrable">
-"Moves the runs-list query into its own module."
-Nothing anyone sees changes, so the PR's example stays code and gets no video.
+<example label="skip it">
+"Fixes the wrong label in the runs list header."
+A screenshot shows the fixed label at a glance, and a video would take longer
+to watch than the change takes to read.
 </example>
 </examples>
 
@@ -44,31 +48,28 @@ watch in full, with a caption or chapter per step when there are several.
 When the repo's CI already records the change, link that recording instead of
 filming it again.
 
-A demo link opens without a sign-in, so film a test account and fixture data
-only: never production, a real customer's or team's name, a secret, or a
-token on screen. A take that hits an error, a refusal or a hang is a bug report:
-fix it or report it, then film the working path.
+Film a test account and fixture data only: never production, a real
+customer's or team's name, a secret, or a token on screen, since a recording
+travels further than the PR. A take that hits an error, a refusal or a hang is
+a bug report: fix it or report it, then film the working path.
 
 ## Attach it to the PR
 
-1. Upload the file with the attach command or to the host that the repo's
-   `AGENTS.md` or PR skill names. Where a recording is published is the
-   repo's choice, so that is the only place it goes.
-2. Put the link on its own line in the body's example section, `## Show me`
-   or whichever section the repo's PR template uses to show the change, as a
-   bare URL with a caption line under it, so a reader opens it in one click
-   and a PR card that embeds that section's media can play it.
-3. Edit the body of the open or merged PR in place: `gh pr view <n> --json
-   body -q .body > body.md`, add the link, then `gh pr edit <n> --body-file
-   body.md`. An attach command that writes the link itself replaces this step.
+Where a recording lives is the repo's choice, named in its `AGENTS.md` or PR
+skill.
 
-When the repo names no host, or the change cannot be filmed yet (such as one
-not deployed anywhere a recorder can reach), write `Demo owed:` in that section
-with what the video will show and what it waits on: a host for the file, or a
-place to film it. Keep any recording you made, say where it is in your report,
-and leave it unpublished: no release asset, no commit to the branch, no other
-upload. Whoever next works on the PR sees what is owed, and replaces the line
-with the link once the repo has a host and the video exists.
+- When the repo names an attach command or host, upload the file there and
+  put the link on its own line in the body's example section (`## Show me`, or
+  whichever section the repo's PR template uses to show the change) as a bare
+  URL with a caption under it, so a PR card that embeds that section's media
+  can play it. An attach command that writes the link itself does this step;
+  otherwise edit the open or merged PR's body in place with `gh pr view <n>
+  --json body -q .body > body.md` and `gh pr edit <n> --body-file body.md`.
+- When the repo names none, the recording stays a local file and nothing is
+  uploaded: no release asset, no commit to the branch, no other host. Add it
+  to the project's demo page, whose `cc-present show` serves local media, and
+  write one line in the example section saying a recording exists and that the
+  project's demo page shows it.
 
 ## Keep the project's demo page
 
@@ -101,7 +102,7 @@ visible change, `chart` for a measured one, `timeline` for its history, or a
   "summary": "Filter the runs list by status, owner and age.",
   "glance": { "tone": "good", "status": "Live on staging", "next": "Saved filters" },
   "blocks": [
-    { "kind": "video", "title": "Filtering runs", "src": "https://demos.acme.dev/pr-412-filter-bar.webm",
+    { "kind": "video", "title": "Filtering runs", "src": "./pr-412-filter-bar.webm",
       "chapters": [{ "at": 0, "label": "Open the list" }, { "at": 6, "label": "Filter by owner" }] },
     { "kind": "path", "title": "Try it", "steps": [
       { "label": "Open the runs list", "text": "Open `/runs` as the staging test account." },

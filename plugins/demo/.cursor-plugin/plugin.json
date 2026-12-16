@@ -1,7 +1,7 @@
 {
   "name": "demo",
-  "version": "0.1.1",
-  "description": "Record a demo video of any change someone can watch work and link it from its pull request without holding the PR, and keep one live cc-ui demo page per project with its video, a path to try it, an architecture diagram, and its PRs as cards.",
+  "version": "0.1.2",
+  "description": "Record a demo video when watching a change shows its reviewer more than the diff can, attach it where the repo keeps recordings without holding the PR, and keep one live cc-ui demo page per project with its video, a path to try it, an architecture diagram, and its PRs as cards.",
   "author": {
     "name": "Yasyf Mohamedali"
   },
