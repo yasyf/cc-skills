@@ -343,7 +343,7 @@ def test_codex_ask_pins_model_and_quiet_exec(templates_dir):
     assert go_files, "no Go source found in plugins/codex"
     text = "\n".join(p.read_text() for p in go_files)
     for needle in (
-        "gpt-6-astra",
+        "gpt-6.3-astra",
         "gpt-6.1-sol",
         "gpt-5.6-luna",
         "xhigh",
