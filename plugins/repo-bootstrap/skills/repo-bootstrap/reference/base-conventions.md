@@ -43,6 +43,7 @@ The single canonical agent-conventions doc. Section by section:
   each, what *lives* there, not what it's named (`captain_hook/  # The package —
   events, conditions, primitives, transcript, CLI`). Keep `AGENTS.md` and
   `README.md` entries. Update this tree whenever directories move.
+- **Simplicity.** Imported from `cc-skills:simplicity`. Start from the actual need and design the simplest correct thing; the default change is a deletion, nothing ships that the approved plan does not name, and a new abstraction is the owner's pick first.
 - **Ask Before Assuming.** Imported from `cc-skills:ask-before-assuming`. Ask early only on genuine ambiguity whose readings lead to materially different work (2–4 concrete options with a recommendation); make routine judgment calls yourself.
 - **Code Review Response (Plan Re-Entry).** Imported from `cc-skills:code-review-response`. When review feedback re-enters plan mode, draft a plan (no edits until approved) that reproduces every comment verbatim with anchors, covers sibling call sites, clusters when many, and ends with a mapping table; answer plan questions conversationally and confirm choices before editing the plan.
 - **Parallelize Independent Work.** Imported from `cc-skills:parallelize`. Batch independent read, search, and edit calls in one message; delegate genuinely independent, context-isolated work when it pays off; let CI grade tests, avoid piling multiple heavy local builds at once, and never stop or signal other sessions.
