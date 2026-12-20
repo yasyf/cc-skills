@@ -23,7 +23,7 @@ Tying an alert across logs, error trackers, and chat takes too many manual hops 
 Ask codex why checkout-service's error rate spiked at 14:32 UTC: check Datadog, Sentry, and #eng-checkout in Slack
 ```
 
-`codex:codex` runs `codex-ask` with the `recon` lane and mounts the `slack` server over MCP, the Model Context Protocol, while Datadog and Sentry mount automatically when `~/.codex/config.toml` enables them. The call prints `REPLY_FILE:`, `LOG_FILE:`, and `AWAIT:` lines first, and blocks until the reply completes. If the Bash call is killed or times out, the run survives on disk under `${XDG_CACHE_HOME:-~/.cache}/codex-ask/runs/` and recovers with `codex-ask --await <run-dir>`. Add `--incident` for the fast service tier during active production alerts, or `-m astra` to select `gpt-6-astra` for exceptional cases.
+`codex:codex` runs `codex-ask` with the `recon` lane and mounts the `slack` server over MCP, the Model Context Protocol, while Datadog and Sentry mount automatically when `~/.codex/config.toml` enables them. The call prints `REPLY_FILE:`, `LOG_FILE:`, and `AWAIT:` lines first, and blocks until the reply completes. If the Bash call is killed or times out, the run survives on disk under `${XDG_CACHE_HOME:-~/.cache}/codex-ask/runs/` and recovers with `codex-ask --await <run-dir>`. Add `--incident` for the fast service tier during active production alerts, or `-m astra` to select `gpt-6.3-astra` for exceptional cases.
 
 ### Audit a diff with structured findings and adversarial refutation
 
