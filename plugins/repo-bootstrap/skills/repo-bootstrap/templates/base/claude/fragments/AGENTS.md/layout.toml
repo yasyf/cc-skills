@@ -1,5 +1,6 @@
 fragments = [
   "{{PROJECT_NAME}}-development-guide",
+  "cc-skills:simplicity",
   "cc-skills:ask-before-assuming",
   "cc-skills:code-review-response",
   "cc-skills:parallelize",
