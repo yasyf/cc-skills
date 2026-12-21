@@ -175,14 +175,17 @@ on a legacy Graphite stack). The PR itself is ready, but it lands only with
 its downstack: name #<n> in the question and enqueue the stack, never this
 PR alone.
 
-Read the user's `CLAUDE.md` for one of these exact lines:
+Read the user's `CLAUDE.md` for one of these exact lines and put its question
+to the user in the turn the report arrives. A pending `AskUserQuestion` holds
+the session, so nothing a watch, background command or agent reports reaches it
+until the user answers: while any of those is running, put the question on the
+board with `cc-present` and keep working, and use `AskUserQuestion` only in a
+turn with nothing running.
 
-- `open-pr.on-ready: offer-open` (the default when no line is set): in that
-  same turn, ask the user through `AskUserQuestion` whether to open the PR
-  page. Run `gh pr view <number> --web` only on a yes.
-- `open-pr.on-ready: offer-merge`: in that same turn, ask
-  "merge #<number> now?" through `AskUserQuestion`. Add the repo's queue label
-  only on a yes.
+- `open-pr.on-ready: offer-open` (the default when no line is set): ask whether
+  to open the PR page. Run `gh pr view <number> --web` only on a yes.
+- `open-pr.on-ready: offer-merge`: ask "merge #<number> now?". Add the repo's
+  queue label only on a yes.
 
 Never label or open on the report alone. Under the `long-running` skill,
 land by that skill's `reference/landing.md`; it owns the decision regardless
@@ -194,7 +197,7 @@ After adding the queue label to a PR whose watcher already reported `ready-to-me
 SendMessage(to: "pr-watch-<number>", message: "Queue label <label> added. Resume the queue watch on the same state file.")
 ```
 
-Its report arrives as a notification mid-task — keep working until it does. When it reports a judgment call, it brings 2–4 options: route them to the user through `AskUserQuestion`, because the watcher runs with no user attached — that's exactly why it hands the question to you.
+Its report arrives as a notification mid-task — keep working until it does. When it reports a judgment call, it brings 2–4 options: route them to the user the way the ready report's question goes, because the watcher runs with no user attached — that's exactly why it hands the question to you.
 
 ## Cursor Cloud Agents
 
@@ -214,7 +217,7 @@ command -v cc-review >/dev/null ||
   jq -e '.enabledPlugins["cc-review@cc-review"] == true' "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json" >/dev/null
 ```
 
-On exit 0, ask "Review #<number> in cc-review?" through `AskUserQuestion` in that same turn. On a yes, invoke the `cc-review:start` skill with `--pr <url> --open`: its first step runs `cc-review start --pr <url> --open`, which loads the PR's stack and opens the review in the browser, and the rest of that skill drives the event loop. On a no, or when the check fails, skip it. Ask once per PR, never again on a re-ship. A background job under the `long-running` skill has no user to ask, so it skips the offer.
+On exit 0, put "Review #<number> in cc-review?" on the board with `cc-present` in that same turn and keep working: the watcher is running, and a pending `AskUserQuestion` would hold the session until the user answered, with the watcher's report waiting behind it. On a yes, invoke the `cc-review:start` skill with `--pr <url> --open`: its first step runs `cc-review start --pr <url> --open`, which loads the PR's stack and opens the review in the browser, and the rest of that skill drives the event loop. On a no, or when the check fails, skip it. Ask once per PR, never again on a re-ship. A background job under the `long-running` skill has no user to ask, so it skips the offer.
 
 <success_criteria>
 The PR is open when ship has reported branch, PR number, URL, and head sha, and exactly one watcher holds the watch. It's done well when the title, body, and commit subjects match the style card at its stated confidence; every hard requirement in the guidelines card has a disposition — met, or skipped by the user's explicit pick; the body fills the repo's template and passed a triaged slop-cop run; and on a foreign repo, the diff cleared the conformance pass before the body was written.
