@@ -45,7 +45,15 @@ jobs:
       runner: macos-latest
       signer: codesign
       go-version-file: plugins/codex/go.mod
-      pre-build: echo "MACOS_CODESIGN_IDENTIFIER=com.yasyf.codex-ask" >> "$GITHUB_ENV"
+      # Autobump's <plugin>--v* tags share commits with v* tags, and GoReleaser
+      # otherwise takes whichever sorts first, so pin both tags to bare v*.
+      pre-build: |
+        previous="$(git describe --tags --abbrev=0 --match 'v[0-9]*' "${GITHUB_REF_NAME}^")"
+        {
+          echo "MACOS_CODESIGN_IDENTIFIER=com.yasyf.codex-ask"
+          echo "GORELEASER_CURRENT_TAG=${GITHUB_REF_NAME}"
+          echo "GORELEASER_PREVIOUS_TAG=${previous}"
+        } >> "$GITHUB_ENV"
 
   # Refresh the committed binrun descriptor (plugins/codex/bin/codex-ask.binrun)
   # to pin the just-released version, and move the plugin manifest to the same
