@@ -18,6 +18,8 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 COMMON = REPO_ROOT / "plugins" / "codex" / "capt-hook" / "hooks" / "common.py"
 INSTALLER = REPO_ROOT / "plugins" / "codex" / "scripts" / "install-binary.sh"
 SHIM = REPO_ROOT / "plugin" / "guides" / "sh" / "binrun-shim.sh"
+CODEX = REPO_ROOT / "plugins" / "codex"
+GROK_HANDLER_FIELDS = {"type", "command", "url", "timeout", "env"}
 ARM_ONE = "\n# Arm 1:"
 RUNNER_TAG = re.compile(r'^RUNNER_TAG="([^"]+)"$', re.MULTILINE)
 
@@ -71,6 +73,18 @@ def test_shim_refuses_an_unresolvable_passwd_home(tmp_path):
     assert done.returncode != 0
     assert str(tmp_path / "redirected") not in done.stdout
 
+
+def test_grok_session_start_hooks_are_claudes_without_its_unsupported_fields():
+    claude = json.loads((CODEX / "hooks" / "hooks.json").read_text())["hooks"]
+    manifest = json.loads((CODEX / ".grok-plugin" / "plugin.json").read_text())
+    assert manifest["name"] == json.loads((CODEX / ".claude-plugin" / "plugin.json").read_text())["name"]
+    grok = json.loads((CODEX / manifest["hooks"]).read_text())["hooks"]
+    handlers = [h for groups in claude.values() for group in groups for h in group["hooks"]]
+    assert {k for h in handlers for k in h} - GROK_HANDLER_FIELDS == {"async"}
+    assert grok == {
+        event: [{**group, "hooks": [{k: v for k, v in h.items() if k in GROK_HANDLER_FIELDS} for h in group["hooks"]]} for group in groups]
+        for event, groups in claude.items()
+    }
 
 
 def plane_event(**raw: str | None) -> types.SimpleNamespace:
