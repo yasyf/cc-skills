@@ -47,13 +47,12 @@ Input: the brief, the effort (`high` or `xhigh`), the repo's checkout, and eithe
    End with a short summary of what you changed and anything the session must decide.
    ```
 
-4. Check the worktree's hooks, then start the agent detached, so it outlives you and its exit always reaches the session as one record. The CLI runs despite hook load errors, and `agent inspect` omits plugin hook errors (and omits `hookLoadErrors` when clean), so the check runs default `agent inspect --json` first, validates the report fail-closed, and reads each resolved plugin hook file `inspect` lists; it prints only `hook-errors=<n>` and stops the block before the agent starts on any error. It exempts one error, printed as `exempt=orca-agent-status-async`: unsupported `async` on Orca's agent-status `user_prompt_submit` hook, only when that hook is the sole `user_prompt_submit` entry `inspect` lists, its command references both `ORCA_AGENT_HOOK_PORT` and `ORCA_AGENT_HOOK_TOKEN`, and exactly one load error matches `hook settings:user_prompt_submit[<g>].hooks[<h>] in <path>: field 'async' is not supported, so the hook runs without it`. Clean configs launch with no override. Only when default inspect has errors and the check proves that `~/.cursor/hooks.json` holds exclusively the eight known flat Orca `cursor-hook.sh` status entries (`beforeSubmitPrompt`, `stop`, `preToolUse`, `postToolUse`, `postToolUseFailure`, `beforeShellExecution`, `beforeMCPExecution`, `afterAgentResponse`), no project `.cursor/hooks.json` exists, no enabled Cursor hook is loaded, and re-running `agent inspect --json` with `GROK_CURSOR_HOOKS_ENABLED=false` removes exactly those eight errors while keeping every enabled hook unchanged and leaving zero remaining errors, may `GROK_CURSOR_HOOKS_ENABLED=false` apply to that launch (printed as `override=cursor-hooks-disabled`). Use the exact `R` and `REPO` from step 3 so `prompt.md`, `agent.out`, and `exit.out` all stay in that one launch directory. `CCI_PARENT_SESSION` lets cci post the exit record for the session to `peer:<id>`, and `exit.out` keeps anything the post prints:
+4. Check the worktree's hooks, then start the agent detached, so it outlives you and its exit always reaches the session as one record. The CLI runs despite hook load errors, and `agent inspect` omits plugin hook errors (and omits `hookLoadErrors` when clean), so the check runs default `agent inspect --json` first, validates the report fail-closed, and reads each resolved plugin hook file `inspect` lists; it prints only `hook-errors=<n>` and stops the block before the agent starts on any error. It exempts one error, printed as `exempt=orca-agent-status-async`: unsupported `async` on Orca's agent-status `user_prompt_submit` hook, only when that hook is the sole `user_prompt_submit` entry `inspect` lists, its command references both `ORCA_AGENT_HOOK_PORT` and `ORCA_AGENT_HOOK_TOKEN`, and exactly one load error matches `hook settings:user_prompt_submit[<g>].hooks[<h>] in <path>: field 'async' is not supported, so the hook runs without it`. Clean configs launch with no override. Only when default inspect has errors and the check proves that `~/.cursor/hooks.json` holds exclusively the eight known flat Orca `cursor-hook.sh` status entries (`beforeSubmitPrompt`, `stop`, `preToolUse`, `postToolUse`, `postToolUseFailure`, `beforeShellExecution`, `beforeMCPExecution`, `afterAgentResponse`), no project `.cursor/hooks.json` exists, no enabled Cursor hook is loaded, and re-running `agent inspect --json` with `GROK_CURSOR_HOOKS_ENABLED=false` removes exactly the eight known `~/.cursor/hooks.json` load error messages while keeping every enabled hook unchanged and leaving zero remaining errors, may `GROK_CURSOR_HOOKS_ENABLED=false` apply to that launch (printed as `override=cursor-hooks-disabled`). Use the exact `R` and `REPO` from step 3 so `prompt.md`, `agent.out`, and `exit.out` all stay in that one launch directory. `CCI_PARENT_SESSION` lets cci post the exit record for the session to `peer:<id>`, and `exit.out` keeps anything the post prints:
 
    ```sh
    R="<run directory from step 3>"
    REPO="<repo from step 3>"
    (cd "<worktree>" && agent inspect --json) > "$R/inspect.json" 2> "$R/inspect.err" || exit 1
-   rm -f "$R/cursor-hooks-disabled"
    python3 -I - "$R" "<worktree>" <<'PY' || exit 1
    import json, os, re, subprocess, sys
    from collections import Counter
@@ -61,6 +60,7 @@ Input: the brief, the effort (`high` or `xhigh`), the repo's checkout, and eithe
    events = {"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionDenied", "Stop", "StopFailure", "StopCancelled", "Notification", "SubagentStart", "SubagentStop", "SubagentEnd", "PreCompact", "PostCompact", "SessionEnd"}
    fields = {"type", "command", "args", "url", "timeout", "failClosed", "onFailure", "env"}
    orca_cursor_events = {"beforeSubmitPrompt", "stop", "preToolUse", "postToolUse", "postToolUseFailure", "beforeShellExecution", "beforeMCPExecution", "afterAgentResponse"}
+   orca_cursor_labels = ("user_prompt_submit[0]", "pre_tool_use[0]", "pre_tool_use[1]", "pre_tool_use[2]", "post_tool_use[0]", "post_tool_use_failure[0]", "stop[0]", "stop[1]")
    async_pat = re.compile(r"hook settings:user_prompt_submit\[\d+\]\.hooks\[\d+\] in (?:(?!: )[^\r\n])+: field 'async' is not supported, so the hook runs without it")
    def evaluate(path):
        try:
@@ -168,7 +168,11 @@ Input: the brief, the effort (`high` or `xhigh`), the repo's checkout, and eithe
        enabled1 = [h for h in hooks1 if not h.get("disabled")]
        enabled2 = [h for h in hooks2 if not h.get("disabled")]
        c1, c2 = Counter(load_errors1), Counter(load_errors2)
-       if enabled2 == enabled1 and not (c2 - c1) and sum((c1 - c2).values()) == 8:
+       expected = Counter(
+           f"hook hooks:{label} in {Path.home() / '.cursor' / 'hooks.json'}: this Cursor hook won't run, because `[features] cursor_hook_entries` is off, so Grok runs none of this file's own entries"
+           for label in orca_cursor_labels
+       )
+       if enabled2 == enabled1 and not (c2 - c1) and c1 - c2 == expected:
            if errors2 == 0:
                (run_dir / "cursor-hooks-disabled").write_text("1\n")
                print("hook-errors=0" + " exempt=orca-agent-status-async" * exempt2 + " override=cursor-hooks-disabled")
@@ -179,11 +183,8 @@ Input: the brief, the effort (`high` or `xhigh`), the repo's checkout, and eithe
    sys.exit(1)
    PY
    nohup zsh -c '
-     if [ -e "$0/cursor-hooks-disabled" ]; then
-       GROK_CURSOR_HOOKS_ENABLED=false agent --prompt-file "$0/prompt.md" -m gemini-4-neon --reasoning-effort "$1" --always-approve --cwd "$2" > "$0/agent.out" 2>&1
-     else
-       agent --prompt-file "$0/prompt.md" -m gemini-4-neon --reasoning-effort "$1" --always-approve --cwd "$2" > "$0/agent.out" 2>&1
-     fi
+     if [ -e "$0/cursor-hooks-disabled" ]; then export GROK_CURSOR_HOOKS_ENABLED=false; fi
+     agent --prompt-file "$0/prompt.md" -m gemini-4-neon --reasoning-effort "$1" --always-approve --cwd "$2" > "$0/agent.out" 2>&1
      code=$?; kind=done; [ $code -eq 0 ] || kind=blocked
      CCI_PARENT_SESSION="$3" cci post --lane cursor-local --kind $kind --to "peer:$3" "cursor-local repo=$5 branch=$4 worktree=$2 exit=$code head=$(git -C "$2" rev-parse --short HEAD) out=$0/agent.out"
    ' "$R" "<effort>" "<worktree>" "<id>" "<branch>" "$REPO" </dev/null > "$R/exit.out" 2>&1 &

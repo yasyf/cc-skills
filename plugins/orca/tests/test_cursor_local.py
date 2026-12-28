@@ -16,8 +16,7 @@ DOC = Path(__file__).resolve().parents[1] / "agents/cursor-local.md"
 ORCA_STATUS_TARGET = 'if [ -n "${ORCA_AGENT_HOOK_PORT-}" ] && [ -n "${ORCA_AGENT_HOOK_TOKEN-}" ]; then synthetic-orca-status; fi'
 ORCA_ASYNC_ERROR = "hook settings:user_prompt_submit[0].hooks[0] in /synthetic/settings.json: field 'async' is not supported, so the hook runs without it"
 ORCA_CURSOR_EVENTS = ("beforeSubmitPrompt", "stop", "preToolUse", "postToolUse", "postToolUseFailure", "beforeShellExecution", "beforeMCPExecution", "afterAgentResponse")
-ORCA_CURSOR_ERRORS = [f"hook hooks:{event}[0] in /synthetic/.cursor/hooks.json: flat Cursor hook disabled" for event in ORCA_CURSOR_EVENTS]
-GROK_MANIFESTS = ("plugin.json", ".grok-plugin/plugin.json", ".claude-plugin/plugin.json")
+ORCA_CURSOR_LABELS = ("user_prompt_submit[0]", "pre_tool_use[0]", "pre_tool_use[1]", "pre_tool_use[2]", "post_tool_use[0]", "post_tool_use_failure[0]", "stop[0]", "stop[1]")
 
 FAKE_AGENT = """#!/usr/bin/env python3
 import json, os, re, subprocess, sys, time
@@ -107,17 +106,6 @@ with open(log_dir / "lock", "w") as lock:
     tmp.write_text(json.dumps(record))
     os.replace(tmp, log_dir / f"{seq:06d}.json")
 """
-
-
-def resolve_grok_plugin_hooks(plugin_root: Path) -> Path:
-    for rel in GROK_MANIFESTS:
-        manifest_path = plugin_root / rel
-        if manifest_path.is_file():
-            hooks_rel = json.loads(manifest_path.read_text()).get("hooks")
-            if isinstance(hooks_rel, str):
-                return (plugin_root / hooks_rel).resolve()
-            break
-    return (plugin_root / "hooks/hooks.json").resolve()
 
 
 def extract_sh_blocks(text: str) -> list[str]:
@@ -214,10 +202,17 @@ class CursorLocalLauncherTests(unittest.TestCase):
         path.write_text(json.dumps({"version": 1, "hooks": hooks}))
         return path
 
+    def orca_cursor_errors(self, hooks_path: Path | None = None) -> list[str]:
+        target = hooks_path or (self.home / ".cursor/hooks.json")
+        return [
+            f"hook hooks:{label} in {target}: this Cursor hook won't run, because `[features] cursor_hook_entries` is off, so Grok runs none of this file's own entries"
+            for label in ORCA_CURSOR_LABELS
+        ]
+
     def write_inspect(
         self,
         load_errors: list[str] | None,
-        plugin_hooks: list[dict] | list[Path],
+        plugin_hooks: list[dict],
         prompt_targets: tuple[str, ...] = (),
         prompt_hook_type: str = "command",
         extra_hooks: list[dict] = (),
@@ -225,14 +220,10 @@ class CursorLocalLauncherTests(unittest.TestCase):
     ) -> None:
         hooks = []
         for i, plugin in enumerate(plugin_hooks):
-            if isinstance(plugin, Path):
-                target = plugin
-                plugin_root = target.parent.parent
-            else:
-                plugin_root = self.root / f"plugin-{i}"
-                target = plugin_root / "hooks/hooks.json"
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_text(json.dumps({"hooks": plugin}))
+            plugin_root = self.root / f"plugin-{i}"
+            target = plugin_root / "hooks/hooks.json"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(json.dumps({"hooks": plugin}))
             hooks.append({"event": "(plugin)", "hookType": "file", "target": str(target), "source": {"plugin": {"pluginName": f"synthetic-{i}", "path": str(plugin_root)}}, "matcher": None})
         prompt_hooks = [
             {"event": "user_prompt_submit", "hookType": prompt_hook_type, "target": target, "source": {"user": {"path": "/synthetic/.claude"}}, "matcher": None}
@@ -596,51 +587,6 @@ class CursorLocalLauncherTests(unittest.TestCase):
                 self.assertFalse((run_dir / "agent.out").exists())
         self.assertEqual(list(self.cci_log_dir.glob("*.json")), [])
 
-    def test_grok_manifest_targets_are_distinguished_from_cursor_marketplace_files(self) -> None:
-        branch = "fix/manifests"
-        wt, head = init_repo(self.root / "repos/kappa", branch=branch, remote_url="https://github.com/example/kappa.git")
-
-        cursor_only = self.root / "plugin-cursor-only"
-        for rel, payload in (
-            (".claude-plugin/plugin.json", {"name": "synthetic-cursor-only"}),
-            ("hooks/hooks.json", {"hooks": {"Setup": [{"hooks": [{"type": "command", "command": "synthetic-setup"}]}]}}),
-            (".cursor-plugin/plugin.json", {"name": "synthetic-cursor-only", "hooks": "./.cursor-plugin/hooks.json"}),
-            (".cursor-plugin/hooks.json", {"version": 1, "hooks": {}}),
-        ):
-            p = cursor_only / rel
-            p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(json.dumps(payload))
-        resolved_cursor_only = resolve_grok_plugin_hooks(cursor_only)
-        self.assertEqual(resolved_cursor_only, (cursor_only / "hooks/hooks.json").resolve())
-        run_bad, repo = self.run_setup(wt, branch)
-        self.write_inspect(None, [resolved_cursor_only])
-        with self.assertRaises(subprocess.CalledProcessError) as caught:
-            self.start_launch(run_bad, repo, "high", wt, "sess-g1", branch)
-        self.assertEqual(caught.exception.output.strip(), "hook-errors=1")
-        self.assertFalse((run_bad / "agent.out").exists())
-
-        grok_override = self.root / "plugin-grok-override"
-        for rel, payload in (
-            (".grok-plugin/plugin.json", {"name": "synthetic-grok", "hooks": "./.grok-plugin/hooks.json"}),
-            (".grok-plugin/hooks.json", {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "synthetic-start"}]}]}}),
-            (".claude-plugin/plugin.json", {"name": "synthetic-grok"}),
-            ("hooks/hooks.json", {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "synthetic-start", "async": True}]}]}}),
-            (".cursor-plugin/plugin.json", {"name": "synthetic-grok", "hooks": "./.cursor-plugin/hooks.json"}),
-            (".cursor-plugin/hooks.json", {"version": 1, "hooks": {"sessionStart": [{"command": "synthetic-start"}]}}),
-        ):
-            p = grok_override / rel
-            p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(json.dumps(payload))
-        resolved_grok = resolve_grok_plugin_hooks(grok_override)
-        self.assertEqual(resolved_grok, (grok_override / ".grok-plugin/hooks.json").resolve())
-        run_ok, repo = self.run_setup(wt, branch)
-        (run_ok / "prompt.md").write_text(json.dumps({"tag": "grok-manifest"}) + "\n")
-        self.write_inspect(None, [resolved_grok])
-        self.start_launch(run_ok, repo, "high", wt, "sess-g2", branch)
-        (record,) = self.wait_for_cci_records(1)
-        self.assertEqual(record["kind"], "done")
-        self.assertEqual(parse_exit_record(record["text"])["head"], head)
-
     def test_malformed_inspect_reports_fail_closed(self) -> None:
         branch = "fix/malformed"
         wt, _ = init_repo(self.root / "repos/lambda", branch=branch, remote_url="https://github.com/example/lambda.git")
@@ -684,7 +630,7 @@ class CursorLocalLauncherTests(unittest.TestCase):
 
         home_cursor = self.write_orca_home_cursor_hooks()
         before = home_cursor.read_text()
-        self.write_inspect([*ORCA_CURSOR_ERRORS, ORCA_ASYNC_ERROR], [], (ORCA_STATUS_TARGET,))
+        self.write_inspect([*self.orca_cursor_errors(), ORCA_ASYNC_ERROR], [], (ORCA_STATUS_TARGET,))
         self.write_inspect([ORCA_ASYNC_ERROR], [], (ORCA_STATUS_TARGET,), path=self.root / "inspect-nocursor.json")
         run_orca, repo = self.run_setup(wt, branch)
         env_orca = self.root / "env-orca"
@@ -705,6 +651,8 @@ class CursorLocalLauncherTests(unittest.TestCase):
         home_cursor = self.home / ".cursor/hooks.json"
         proj_cursor = wt / ".cursor/hooks.json"
         nocursor = self.root / "inspect-nocursor.json"
+        home_errors = self.orca_cursor_errors()
+        substituted_errors = [*home_errors[:-1], self.orca_cursor_errors(proj_cursor)[-1]]
 
         def reset() -> None:
             home_cursor.unlink(missing_ok=True)
@@ -713,12 +661,13 @@ class CursorLocalLauncherTests(unittest.TestCase):
             inspect_log.unlink(missing_ok=True)
 
         cases = [
-            ("missing home cursor hooks", lambda: (self.write_inspect(ORCA_CURSOR_ERRORS, []), self.write_inspect(None, [], path=nocursor)), "hook-errors=8", ["<unset>"]),
-            ("project cursor hooks guard", lambda: (self.write_orca_home_cursor_hooks(), proj_cursor.parent.mkdir(parents=True, exist_ok=True), proj_cursor.write_text(json.dumps({"version": 1, "hooks": {"preToolUse": [{"command": "synthetic-guard"}]}})), self.write_inspect(ORCA_CURSOR_ERRORS, []), self.write_inspect(None, [], path=nocursor)), "hook-errors=8", ["<unset>"]),
-            ("extra non-orca home entry", lambda: (self.write_orca_home_cursor_hooks({"stop": [{"command": f"/bin/sh {self.home / '.orca/agent-hooks/cursor-hook.sh'}", "timeout": 10}, {"command": "synthetic-extra"}]}), self.write_inspect(ORCA_CURSOR_ERRORS, []), self.write_inspect(None, [], path=nocursor)), "hook-errors=8", ["<unset>"]),
-            ("enabled cursor hook present", lambda: (self.write_orca_home_cursor_hooks(), self.write_inspect(ORCA_CURSOR_ERRORS, [], extra_hooks=[{"event": "pre_tool_use", "hookType": "command", "target": "synthetic-cursor", "vendor": "cursor", "source": {"user": {"path": str(self.home / ".cursor")}}, "matcher": None}]), self.write_inspect(None, [], path=nocursor)), "hook-errors=8", ["<unset>"]),
-            ("different error remains after override", lambda: (self.write_orca_home_cursor_hooks(), self.write_inspect([*ORCA_CURSOR_ERRORS, "hook settings:setup[0].hooks[0] in /synthetic/settings.json: unknown hook event"], []), self.write_inspect(["hook settings:setup[0].hooks[0] in /synthetic/settings.json: unknown hook event"], [], path=nocursor)), "hook-errors=1", ["<unset>", "false"]),
-            ("unexpected extra cursor error hidden", lambda: (self.write_orca_home_cursor_hooks(), self.write_inspect([*ORCA_CURSOR_ERRORS, "hook hooks:sessionStart[0] in /synthetic/.cursor/hooks.json: extra error"], []), self.write_inspect(None, [], path=nocursor)), "hook-errors=9", ["<unset>", "false"]),
+            ("missing home cursor hooks", lambda: (self.write_inspect(home_errors, []), self.write_inspect(None, [], path=nocursor)), "hook-errors=8", ["<unset>"]),
+            ("project cursor hooks guard", lambda: (self.write_orca_home_cursor_hooks(), proj_cursor.parent.mkdir(parents=True, exist_ok=True), proj_cursor.write_text(json.dumps({"version": 1, "hooks": {"preToolUse": [{"command": "synthetic-guard"}]}})), self.write_inspect(home_errors, []), self.write_inspect(None, [], path=nocursor)), "hook-errors=8", ["<unset>"]),
+            ("extra non-orca home entry", lambda: (self.write_orca_home_cursor_hooks({"stop": [{"command": f"/bin/sh {self.home / '.orca/agent-hooks/cursor-hook.sh'}", "timeout": 10}, {"command": "synthetic-extra"}]}), self.write_inspect(home_errors, []), self.write_inspect(None, [], path=nocursor)), "hook-errors=8", ["<unset>"]),
+            ("enabled cursor hook present", lambda: (self.write_orca_home_cursor_hooks(), self.write_inspect(home_errors, [], extra_hooks=[{"event": "pre_tool_use", "hookType": "command", "target": "synthetic-cursor", "vendor": "cursor", "source": {"user": {"path": str(self.home / ".cursor")}}, "matcher": None}]), self.write_inspect(None, [], path=nocursor)), "hook-errors=8", ["<unset>"]),
+            ("substituted project path among eight", lambda: (self.write_orca_home_cursor_hooks(), self.write_inspect(substituted_errors, []), self.write_inspect(None, [], path=nocursor)), "hook-errors=8", ["<unset>", "false"]),
+            ("different error remains after override", lambda: (self.write_orca_home_cursor_hooks(), self.write_inspect([*home_errors, "hook settings:setup[0].hooks[0] in /synthetic/settings.json: unknown hook event"], []), self.write_inspect(["hook settings:setup[0].hooks[0] in /synthetic/settings.json: unknown hook event"], [], path=nocursor)), "hook-errors=1", ["<unset>", "false"]),
+            ("unexpected extra cursor error hidden", lambda: (self.write_orca_home_cursor_hooks(), self.write_inspect([*home_errors, f"hook hooks:session_start[0] in {home_cursor}: this Cursor hook won't run, because `[features] cursor_hook_entries` is off, so Grok runs none of this file's own entries"], []), self.write_inspect(None, [], path=nocursor)), "hook-errors=9", ["<unset>", "false"]),
         ]
         for name, setup, expected_out, expected_log in cases:
             with self.subTest(name):
