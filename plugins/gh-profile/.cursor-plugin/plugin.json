@@ -1,6 +1,6 @@
 {
   "name": "gh-profile",
-  "version": "0.3.6",
+  "version": "0.3.7",
   "description": "Create or refresh a fancy GitHub profile README from your real repos and activity — AI banner, snake animation, cron Actions, and a daily refresh that summarizes recent commits and releases.",
   "author": {
     "name": "Yasyf Mohamedali"
