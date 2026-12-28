@@ -367,3 +367,86 @@ The gate checks the incident date, not the writing date. Another `--quick`
 run preserves existing lock entries, including stale hashes; it cannot
 re-pin an edited field. The [migration reference](schema.md#--quick-migrate-a-retro-written-before-030)
 states those enforcement limits; `--quick` is not a general escape hatch.
+
+## What the agent writes after all-clear
+
+`retro.py` scaffolds, writes prose, validates, renders, snapshots, and fetches Datadog evidence. The authoring agent assembles the incident record and Slack snapshots, then writes or routes the prose:
+
+- Complete the scaffolded `retro.json` from the records. Do not infer a missing event, cause, owner, or outcome.
+- gemini-4-argon writes `meta.title` as a headline within `DOC_TITLE_WORDS = 8` words and `DOC_TITLE_CHARS = 60` characters, with no final period. gemini-4-argon writes `meta.subtitle` as a causal sentence within `SUBTITLE_WORDS = 20` words and `SUBTITLE_CHARS = 120` characters. Use no colon or identifier in either. Set `meta.slug` to the incident date plus three to six plain words. The rule and examples are in [reference/writing.md](writing.md).
+- Add 2 to 6 distinct topical `meta.tags`, such as `migration`, `release-pipeline`, and `paging`. Keep the affected customers' names in `meta.teams`.
+- For a retro written before 0.3.0, move the old `meta.title` into `meta.subtitle`, clear `meta.title`, and run `prose --quick` to write the newly required prose through gemini-4-argon. Supply the tags yourself. Replace the old subtitle's browser-title suffix value.
+- Once the causes and actions are settled, prepare one `summary.html` panel per question; its wording is a prose field like the rest.
+- Fetch only Slack snapshots missing from the records with the agent's own Slack tooling. Save the resulting `ir.slack/1` files under `evidence/slack/`, then register each file in `evidence.slack[]`.
+- Write every timestamp as ISO 8601 with a UTC offset. `meta.timezone` controls display only.
+- Leave each plain twin `p` empty for gemini-4-argon to write in 30 words or fewer. The twin keeps every fact from the precise wording, with no register id or file path.
+- Leave `h` empty for gemini-4-argon on every window, timeline entry, cause, action, decision, hypothesis, prevention question, unknown, sub-incident, and notebook, monitor, build, or PR evidence entry. Each needs a distinct noun phrase of two to six words. A nonempty handle outside that range errors even without strict mode. Missing handles and register ids draw strict warnings; trailing periods warn. Evidence labels do not waive the handle requirement.
+- Keep Slack snapshots as verbatim evidence; never pass them through a language model. The renderer derives their row labels mechanically.
+- Name customers by their real names in prose, `meta.teams`, and `impact.teams`.
+
+An incident retro pairs one canonical `retro.json` with committed evidence snapshots and an executive summary in `summary.html`. `incident-retro.html` renders that record, and `retro.py` derives every duration from timestamp fields. Write in a blameless voice that explains what the system allowed, not which person deserves blame.
+
+The page is for readers who did not take part in the response. Beneath the title, subtitle, tags, and status, it opens with the status strip, executive summary, What's changed, timeline, and causes, then impact, resolution, lessons, recognition, Action items, Remediation, Prevention options, evidence, and the remaining sections. Narrative sections start with a `takeaway` of 18 words or fewer, set by `TAKEAWAY_WORDS = 18`, and keep the details behind a disclosure.
+
+`REFERENCE_SECTIONS = ("evidence", "glossary", "notes")` open on their heading and collapsed structure, with no takeaway. Conclusions belong in the sections that argue them. Closed timeline, cause, decision, and unknown rows show a short name `h`; their sentences appear on expansion. Each short name and section opener must make sense on its own.
+
+## Phase 2: Draft
+
+Complete `timestamps` from the records first. The opening tiles depend on `onset`, `detected`, `engaged`, `mitigated`, `resolved`, and `allClear`, and the renderer computes their durations.
+
+Then draft in reading order:
+
+1. Add `windows` for distinct periods of outage or degradation, including partial impact.
+2. Prune the scaffolded `timeline` to the rows the story needs, keep timestamp order, and correct the event text within 25 words. Leave each `h` empty for gemini-4-argon. Check actors, `refs`, and guessed kinds against the records. Keep eight or fewer entries needed to explain the incident marked `key: true`.
+3. Separate the trigger and root cause from contributing causes. Attach the evidence that supports each claim.
+4. State `impact` through observed effects and measured or estimated metrics.
+5. Describe `resolution` and `detection`, including monitors that caught or missed the incident and monitors added afterward. Record the `decisions` made during the response, who made each, and why. Record the `hypotheses` ruled out and the evidence that cleared them.
+6. Fill every applicable `lessons` group from the evidence, then write the `recognize` rows for the next responder.
+7. Give every action an owner, source, state, and due date when one exists. Fill `prevention` with the questions the owner needs to settle, the facts that pose them, and two to four options per question. Record each option's pros, cons, buys, costs, losses, prerequisites, and alternatives before prose.
+8. Run `board --out`, present the board to the owner, and record the picks before prose. Each picked option carries `picked: true`, an `owner`, and PR `links` or a `lane` matching a name in `remediation.lanes`.
+9. Fill `remediation.done` with `{text, links?}` entries describing what stops the incident and `remediation.lanes` with `{name, text, links?}` entries for the follow-up lanes. gemini-4-argon writes `remediation.done[i].text` and `remediation.lanes[i].text`. `check` treats `done`, `lanes`, `prevention`, and picks as optional at every status. Each pick that is present requires an owner and a PR link or a named lane present in `remediation.lanes`.
+10. Record each question the sources leave unanswered in `unknowns`. Define terms with a meaning specific to this system in `glossary`.
+11. Leave plain twins and handles empty for gemini-4-argon to write from each entry. Fill one `takeaway` of 18 words or fewer per narrative section in `meta.sections`; omit it from `evidence`, `glossary`, and `notes`.
+12. Prepare `summary.html` last with one panel per question, in the order `what-happened`, `impact`, `why`, `what-changed`, `still-open`. Each panel has one `h3.xs-head` of at most 14 words, a `ul.xs-points` with at most 3 `li` of at most 18 words each, and an optional `.xs-stats` block. Give the first heading an answer beyond the headline.
+13. Finish every fact, then run `prose --list` to inspect the field addresses and one `prose --detach` to write them through gemini-4-argon; that is the whole prose step. The default sends all fields in one call. `--batch N` splits them into calls that run side by side.
+14. After `--detach`, run the printed `AWAIT:` command in the foreground with `timeout: 600000`. If it exits 75 after 540 seconds, rerun it until it returns the run's exit status. Fields are written to disk after all calls finish.
+
+Review refused fields and lint findings, and rewrite affected addresses,
+then record them again with `--record --field`, or rerun them with `--field`
+from a lane on another model. A fact edited after prose also needs its affected fields rewritten.
+Keep `prose.lock.json` beside the record.
+
+The fact freeze strips backticks before tokenizing. Adding a code span
+around 8 GiB preserves the same facts; `manifest_section` stays protected
+with or without backticks. The command rejects rewrites that drop
+identifiers or change numbers in fields other than the headline and subtitle.
+
+For the headline and subtitle, the fact freeze checks the other field plus
+`summary.text` and `summary.p`. `over_budget()` decides whether the current
+text also belongs in that grounding. Text within both budgets stays so a
+run can re-derive provenance. The command excludes text over either budget.
+gemini-4-argon may drop facts to shorten these fields but may invent none.
+
+## Phase 4: Check
+
+`--strict` enforces the headline, subtitle, tags, slug, short names, twins, takeaways, and key-moment rules. Narrative takeaways have at most 18 words; `evidence`, `glossary`, and `notes` carry none. The word limits are 25 for timeline text, 90 for cause text, 60 for decision reasoning, and 45 for unknown reasoning. Each `summary.html` panel has one `h3.xs-head` of at most 14 words, a `ul.xs-points` with at most 3 `li` of at most 18 words each, and an optional `.xs-stats` block. Strict mode also requires a matching `prose.lock.json` digest for every nonempty enumerated prose field and rejects missing short names.
+
+The lock records per-field `slop` counts and a total; strict mode sums those
+counts and fails above `SLOP_BUDGET = 3`, naming the fields with the most
+findings. An `undefined-abbreviation` or `unformatted-code-identifier` finding
+on a name listed in `meta.teams` or `meta.acronyms` is never counted, so a
+retro names its customers as they are. The prose gate covers the landed prose fields, not the whole rendered
+document. Revise failed prose in place and record it with
+`prose --record --field`, then rerun
+`publish`.
+
+## Phase 5: Publish
+
+Record the revision readers need to review, then resolve linked change state:
+
+```bash
+$TOOL snapshot <dir> --note "<headline>" --item "<change>"
+$TOOL links <dir> --fetch
+```
+
+Write the snapshot note for a returning reader. Name what changed and why it matters without register ids. Add another `--item` for each distinct change.

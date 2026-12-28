@@ -261,3 +261,15 @@ first.
 `retro.py check` repeats the Slack validation and also warns about every Slack
 permalink cited in `retro.json` without a snapshot. A missing thread is always
 visible in the check output.
+
+## Phase 3: Evidence
+
+Keep the evidence beside the claims it supports. The default renderer already places tiles, windows, the timeline, causes, actions, notebooks, monitors, and Slack threads. Declare a component only when another placement or a narrower view helps the reader.
+
+Place a notebook cell subset beside the cause it proves. Add a fix-rollout timeline to show order and gates. Reserve a before-and-after figure for a contrast that prose cannot carry.
+
+Run the Slack validator again after editing a snapshot:
+
+```bash
+$TOOL evidence slack check <dir>
+```

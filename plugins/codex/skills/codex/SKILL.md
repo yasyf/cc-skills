@@ -13,29 +13,6 @@ Run OpenAI Codex CLI through `codex-ask`, the executable this plugin ships. Invo
 
 Standard-tier `xhigh` runs can take 10–30 minutes on broad prompts, so dispatch anything past a narrow question async (`--dispatch`, then its `AWAIT:` line) and keep prompts tightly scoped.
 
-## When to Use
-
-Use Codex when a cross-model perspective or tool genuinely helps (delegation is opt-in, not mandatory):
-
-- **Code/diff review & security audits** — finder or adversarial-refuter passes over a diff, or security verification of auth, input validation, paths, crypto, or secrets (running dual-use security payloads here also keeps them out of the root Claude session).
-- **Bug diagnosis & second opinions** — subtle races, state corruption, unfamiliar protocols, or breaking a deadlock.
-- **Parallel bounded sweeps** — N-unit test conversions, migrations, or mechanical refactors fanned out across parallel lanes.
-- **Image generation (`$imagegen`)** — logos, banners, illustrations (see `reference/imagegen.md`).
-- **Disposable throwaway scripts** — bulk munging or scratch harnesses out of production paths.
-
-## Workflows and Subagents (`codex-wrapper`)
-
-This skill runs inline (`Skill(codex)` works from main sessions, subagents, and workflows). When a workflow stage must route to Codex by agent type or keep large context out of the caller's window, spawn `codex:codex-wrapper` (single blocking relay) or `codex:codex-wrapper-async` (async owner per lane).
-
-### Disk-backed fan-out (`--mint-run` / `--collect`)
-
-Drive multi-lane fan-outs from disk records (`meta`, `status`, question, reply, log) rather than agent narration:
-
-1. **Mint the roster:** `"${CLAUDE_SKILL_DIR}/../../bin/codex-ask" --mint-run <run> <lane> [<lane>...]` pre-creates lane dirs under the fixed runs base so a lane that never ran reads `no-run`.
-2. **Tag each prompt with its lane:** pass `-l <run>/<lane>` (or bare `-l <lane>` to group under the current session; `-s ABS_DIR` is the explicit out-of-repo path override).
-3. **Collect from disk:** run `"${CLAUDE_SKILL_DIR}/../../bin/codex-ask" --collect <run>` for one JSONL status record per lane (`no-run` / `pending` / `running` / `died` / `completed` / `failed`).
-4. **Reconcile:** recover `reply_file` from any lane whose disk status is `completed` even if narration failed; inspect the scoped tree diff for implementation lanes; redo only `no-run`, `died`, or genuinely failed lanes. **Codex edits, Claude ships** (`ccx vcs ship` after reconciliation).
-
 ## Async Dispatch (`--dispatch` / `--await` / `--watch`)
 
 1. **Dispatch:** `"${CLAUDE_SKILL_DIR}/../../bin/codex-ask" --dispatch - <<'QUESTION'` prints `REPLY_FILE:`, `LOG_FILE:`, and `AWAIT:` and returns immediately.
@@ -80,19 +57,19 @@ Read `REPLY_FILE:` (or the tail of `LOG_FILE:` JSONL on failure) and verify clai
 
 The codex skill never absorbs a surprise: if the reply invalidates the premise or changes the task's shape, stop rather than improvising a detour — surface findings plus 2–4 concrete options for the user or orchestrator. Return answers in the exact shape requested (a bare artifact stays bare).
 
-## Run Inventory and Control
-
-- `--ps [RUN/LANE...]`: nonblocking JSONL status snapshot of runs under `${XDG_CACHE_HOME:-~/.cache}/codex-ask/runs/` (`CODEX_ASK_RUNS_DIR`). Check `--ps` before re-dispatching anything that looks stalled.
-- `--reap [--older-than 1h] [--dry-run]`: cleans up leftover process trees from dead workers (`--collect` runs this automatically). `--sweep` prunes old terminal run directories.
-- `--cancel <run-dir>`: stops a live run cleanly via SIGTERM instead of raw `kill`.
-
-## Cursor (IDE, Cloud Agents, cursor-agent)
-
-Under `.cursor-plugin/`, the bundled executable lives at `"${CURSOR_PLUGIN_ROOT}/bin/codex-ask"`.
-
-Cursor's `Task` tool also supports non-Claude model slugs for single-pass cross-model second opinions or reviews when `codex` CLI / ChatGPT OAuth is unavailable (common on Cloud Agent VMs). Keep `codex-ask` when you need disk-recorded multi-lane fan-outs (`--mint-run`, `--collect`, `--ps`), strict JSON output schemas (`--schema`), or hosted `$imagegen`.
-
 ## Reference
+
+Read a page only when its row applies:
+
+| To | Run | Read first |
+| --- | --- | --- |
+| Check Codex fits | none | [when-to-use.md](reference/when-to-use.md) when the ask is not plainly a review, diagnosis, sweep, image or script |
+| Fan out lanes | `--mint-run`, `--collect` | [fan-out.md](reference/fan-out.md) when running several lanes or a `codex-wrapper` agent |
+| Inspect or stop runs | `--ps`, `--reap`, `--cancel` | [run-control.md](reference/run-control.md) when a run looks stalled or must stop |
+| Run under Cursor | `${CURSOR_PLUGIN_ROOT}/bin/codex-ask` | [cursor.md](reference/cursor.md) when in Cursor |
+| Mount MCP | `--mcp` | [mcp.md](reference/mcp.md) when a lane needs Datadog or Sentry |
+| Generate images | `$imagegen` | [imagegen.md](reference/imagegen.md) before any `$imagegen` run |
+| Triage a failure | none | [troubleshooting.md](reference/troubleshooting.md) when a reply is missing or wrong |
 
 - `reference/mcp.md` — Datadog/Sentry MCP configuration and `--mcp` mounting rules.
 - `reference/imagegen.md` — `$imagegen` asset generation, `--image` guard, chroma-key removal, and API-key fallback.
