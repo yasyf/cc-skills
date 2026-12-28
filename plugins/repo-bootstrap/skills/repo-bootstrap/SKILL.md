@@ -1,6 +1,6 @@
 ---
 name: repo-bootstrap
-description: Bootstrap or retrofit a new repository with agent docs, README and brand assets, Claude Code settings, CI, and release conventions. Use when creating a repository from scratch, scaffolding a Python, Go, or Swift package, CLI, or iOS app, or applying these conventions to a young repository.
+description: Use when creating a repository from scratch, scaffolding a Python, Go, or Swift package, CLI, or iOS app, or retrofitting a young repository. Adds agent docs, README and brand assets, Claude Code settings, CI, and release conventions.
 ---
 
 # Bootstrap a New Repo

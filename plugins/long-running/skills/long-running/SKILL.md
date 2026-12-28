@@ -1,6 +1,6 @@
 ---
 name: long-running
-description: Use when work will outlive one context window, spans several PRs or repos, waits on CI or merges, or the owner says "drive", "long-running" or names a drive. Runs a drive: a communicator answers his Slack messages, a coordinator's jobs ship each order, and a meta session's jobs fix its tools.
+description: Use when work outlives one context window, spans several PRs or repos, waits on CI or merges, or the owner says "drive", "long-running" or names a drive. Runs a drive — a communicator answers Slack, coordinator jobs ship orders, meta jobs fix tools.
 ---
 
 # Long-running drives

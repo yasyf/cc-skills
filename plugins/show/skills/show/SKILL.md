@@ -1,6 +1,6 @@
 ---
 name: show
-description: Choose the right surface before delivering to the human. Use when about to deliver findings, a review, a report, a comparison, a plan, or a set of options; when the user says "show me", "present this", or "which one"; or at any moment the response is about to exceed a screen of structured text.
+description: Use when about to deliver findings, a review, a report, a comparison, a plan, or options; when the user says "show me", "present this", or "which one"; or when a reply would exceed a screen of structured text. Picks the right delivery surface.
 ---
 
 # Show: pick the surface before you deliver

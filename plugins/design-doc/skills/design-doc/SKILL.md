@@ -1,6 +1,6 @@
 ---
 name: design-doc
-description: Run an assumptions-first architecture design and ship it as an interactive design doc. Use when asked to "write a design doc", "architecture proposal", "help me design <system>", "redesign <system>", "assumptions-first design", or to turn a systems discussion into a reviewable design document.
+description: Use when asked to "write a design doc", "architecture proposal", "help me design <system>", "redesign <system>", "assumptions-first design", or to turn a systems discussion into a reviewable doc. Runs the design, ships an interactive design doc.
 allowed-tools: Bash(python3:*, ls:*, cat:*, pdftoppm:*, wrangler:*, npm:*, open:*, wlm:*, slop-cop:*, uvx:*, ssh:*, rsync:*, cc-present:*), Read, Write, Edit, Glob, Grep, AskUserQuestion
 ---
 

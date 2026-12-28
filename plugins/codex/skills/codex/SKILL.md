@@ -1,6 +1,6 @@
 ---
 name: codex
-description: Invoke OpenAI Codex CLI via `codex-ask` when a cross-model perspective or tool pays off — code/diff reviews, security reviews/audits, bug diagnosis, second opinions, bounded sweeps (N-unit migrations, test conversions, mechanical refactors), `$imagegen` asset generation, or throwaway scripts.
+description: Use when a cross-model view pays off — second opinions, code/diff reviews, security reviews/audits, bug diagnosis, bounded sweeps (N-unit migrations, test conversions, mechanical refactors), `$imagegen` assets, throwaway scripts. Runs `codex-ask`.
 allowed-tools: Bash(cat:*, codex:*, codex-ask:*, echo:*, ls:*, ${CLAUDE_SKILL_DIR}/../../bin/codex-ask:*), Read, Grep, Glob
 effort: medium
 ---

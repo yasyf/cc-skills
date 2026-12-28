@@ -1,6 +1,6 @@
 ---
 name: live-dashboard
-description: Assemble, serve, and keep live a dashboard built for the task at hand from typed components. Use when a drive, release, live test, incident, sweep, or review needs a page the owner can watch, or when the owner asks for a dashboard, a status page, or "show me where this stands".
+description: Use when a drive, release, live test, incident, sweep, or review needs a page the owner can watch, or the owner asks for a dashboard, a status page, or "show me where this stands". Assembles, serves, and keeps live a typed-component dashboard.
 ---
 
 # Live dashboard

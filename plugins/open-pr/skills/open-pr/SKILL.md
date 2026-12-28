@@ -1,6 +1,6 @@
 ---
 name: open-pr
-description: Open a pull request that reads like the repo's maintainers wrote it, with an express lane for "just open the PR" or "just ship it". Use when opening, submitting, or contributing a pull request, drafting a PR title or body, contributing to an open-source repo, or shipping a branch as a PR.
+description: Use when opening, submitting, or contributing a pull request, drafting a PR title or body, contributing to an open-source repo, shipping a branch as a PR, or on "just open the PR"/"just ship it" (express lane). Writes it like the maintainers would.
 allowed-tools: Bash(ccx:*, gh:*, jq:*, wlm:*, slop-cop:*, mktemp:*, bash:*, git:*), Read, Write, Edit, Glob, Grep, Agent, AskUserQuestion, SendMessage
 ---
 

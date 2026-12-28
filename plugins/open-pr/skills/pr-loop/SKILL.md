@@ -1,6 +1,6 @@
 ---
 name: pr-loop
-description: Attach to an already-open pull request and iterate it until CI is green. Use when the user says "watch this PR", "fix CI on PR 123", "get the PR green", "address the review comments", or "why is CI failing on my PR", or when resuming a PR whose background watcher already reported.
+description: Use when the user says "watch this PR", "fix CI on PR 123", "get the PR green", "address the review comments", or "why is CI failing on my PR", or resumes a PR whose background watcher reported. Attaches to an already-open PR until CI is green.
 allowed-tools: Bash(gh:*, ccx:*, jq:*, bash:*), Read, Edit, Write, Grep, Monitor, TaskStop, Agent
 ---
 

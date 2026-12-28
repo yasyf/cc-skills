@@ -1,6 +1,6 @@
 ---
 name: writing-docs
-description: Use when writing or revising project documentation — a README, tutorial, quickstart, how-to guide, reference page, API doc, cheat sheet, or changelog — and when consolidating, auditing, or rebuilding a docs set. Triggers on "write/rewrite/improve the docs", "write a README", "document this".
+description: Use when writing or revising project docs (README, tutorial, quickstart, how-to, reference, API doc, cheat sheet, changelog), or consolidating, auditing, rebuilding a docs set; on "write/rewrite/improve the docs", "write a README", "document this".
 ---
 
 # Writing Docs
