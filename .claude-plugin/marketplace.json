@@ -1,16 +1,11 @@
 {
   "name": "skills",
-  "description": "Small, focused Claude Code skills: prose linting (slop-cop), second opinions (codex), repo scaffolding (repo-bootstrap), image generation (gen-image), GitHub profile READMEs (gh-profile), Claude-maintained summaries sidecars (repo-summaries), animated CLI demos (cli-demo), and authenticated browser sessions (agent-browser-with-cookies).",
+  "description": "Small, focused Claude Code skills: second opinions (codex), repo scaffolding (repo-bootstrap), image generation (gen-image), GitHub profile READMEs (gh-profile), Claude-maintained summaries sidecars (repo-summaries), animated CLI demos (cli-demo), and authenticated browser sessions (agent-browser-with-cookies).",
   "owner": {
     "name": "Yasyf Mohamedali",
     "url": "https://github.com/yasyf"
   },
   "plugins": [
-    {
-      "name": "slop-cop",
-      "source": "./plugins/slop-cop",
-      "description": "Run slop-cop on a file to catch LLM-generated prose tells."
-    },
     {
       "name": "codex",
       "source": "./plugins/codex",
