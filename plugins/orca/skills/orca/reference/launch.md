@@ -35,6 +35,8 @@ Implementation beyond a few edits does not launch here: it runs on
 gemini-4-neon as a Cursor cloud agent through the repo's Cursor skill (the
 monorepo's `cursor-cloud`), or, where the repo has none, as a local Cursor agent
 through the Sonnet `orca:cursor-local` subagent, which launches it and opens its PR.
+Send the running agent a follow-up with `cci post --to <lane>`, the `lane=` its
+launch line returns, and answer its `ask` with `--re <seq>`: it waits in the same run.
 Never run its steps inline. A session that started before this plugin shipped the
 subagent has no such type in its agent list, and a named spawn of it silently runs
 a generic agent instead, so that session spawns a Sonnet `general-purpose` agent told

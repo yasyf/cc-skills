@@ -26,18 +26,24 @@ Input: the brief, the effort (`high` or `xhigh`), the repo's checkout, and eithe
    slug=$(printf '%s-%s\n' "$REPO" "$BRANCH" | LC_ALL=C tr -cs '\nA-Za-z0-9_-' '-' | cut -c1-120 | sed 's/^-*//; s/-*$//')
    mkdir -p "$HOME/.vcache/scratch/cursor-local"
    R=$(mktemp -d "$HOME/.vcache/scratch/cursor-local/${slug:-run}-XXXXXXXX")
-   printf 'R=%s\nREPO=%s\n' "$R" "$REPO"
+   LANE="cursor-local-r$(printf %s "${R##*-}" | tr 'A-Z' 'a-z')"
+   printf 'R=%s\nREPO=%s\nLANE=%s\n' "$R" "$REPO" "$LANE"
    ```
 
-   Write `"$R/prompt.md"`: the brief in its own words, adding nothing it lacks, then this block with the values filled in.
+   Write `"$R/prompt.md"`: the brief in its own words, adding nothing it lacks, then this block with `<worktree>`, `<branch>`, `<lane>` and `<id>` filled in.
 
    ```
    You work in <worktree> on branch <branch>, already checked out. Read the repo's AGENTS.md and CLAUDE.md, and the nested ones for every path you touch, and follow them.
    Commit each coherent step with git on <branch>. Never push, never open a pull request, and never run tests, builds or linters: CI grades the work after the session ships it.
    Write zero comments, no fallbacks and no guards against impossible states.
    Post progress to the session that briefed you at each milestone:
-     cci post --lane cursor-local --kind report --to peer:<id> "<one line>"
-   When a decision only the session can make blocks you, post it with --kind ask and end your run. Never post done: your exit posts it.
+     cci post --lane <lane> --kind report --to peer:<id> "<one line>"
+   Before each step, read what the session sent this run and act on each record you have not handled:
+     cci tail --to <lane> --cursor <lane>
+   When a decision only the session can make blocks you, ask it, then wait in this run for its answer and continue with it; never end your run to wait. The post prints the ask's number as #<seq>; rerun the wait until it prints the answer:
+     cci post --lane <lane> --kind ask --to peer:<id> "<question>"
+     for i in $(seq 10); do cci tail --to <lane> --since <seq> | grep -E " [x^]<seq>([^0-9]|$)" && break; sleep 30; done
+   Never post done: your exit posts it.
    End with a short summary of what you changed and anything the session must decide.
    ```
 
@@ -54,7 +60,7 @@ Input: the brief, the effort (`high` or `xhigh`), the repo's checkout, and eithe
    echo $!
    ```
 
-5. Return one line: `pid=<pid> repo=<repo> branch=<branch> worktree=<worktree> out=<run directory>/agent.out`.
+5. Return one line: `pid=<pid> repo=<repo> branch=<branch> worktree=<worktree> lane=<lane> out=<run directory>/agent.out`.
 
 ## mode: land
 
@@ -64,4 +70,4 @@ Input: the terminal record's line (`repo=`, `branch=`, `worktree=`, `exit=`, `he
 2. Read `git log` and `git diff --stat` in the worktree against the branch's base, and the agent's closing summary at the end of that `out=` file.
 3. Load the repo's submit skill, `submit-pr` where the repo has one and `open-pr` otherwise, and write the title and body it requires from the diff and the brief.
 4. From the worktree, open the PR with `ccx vcs ship --no-watch --pr-title-file <title> --pr-body-file <body>`, run with `run_in_background`, per that skill, and read its output when it completes.
-5. Return the PR URL, one line on what the diff does, and anything in the agent's summary the session must decide.
+5. Post the PR URL, one line on what the diff does, and anything in the agent's summary the session must decide to the session with `cci post --lane cursor-local --kind report --to peer:<id>`, `<id>` read as in launch step 2 (a bare `--re` reply reaches only `cursor-local`, which no one reads), and return the same.
