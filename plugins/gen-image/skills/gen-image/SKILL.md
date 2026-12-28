@@ -1,6 +1,6 @@
 ---
 name: gen-image
-description: Generate project images via the OpenAI Images API, compressed to under 1 MiB. Use when asked to generate a logo, mascot, banner, hero image, social card, brand images, or any illustration for a repo, docs site, or profile; also invoked by repo-bootstrap and gh-profile for their image phases.
+description: Use when asked for a logo, mascot, banner, hero image, social card, brand images, or any illustration for a repo, docs site, or profile; also invoked by repo-bootstrap and gh-profile image phases. Uses the OpenAI Images API, output under 1 MiB.
 ---
 
 # Generate Project Images

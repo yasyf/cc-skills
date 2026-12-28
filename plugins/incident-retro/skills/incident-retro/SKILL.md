@@ -1,6 +1,6 @@
 ---
 name: incident-retro
-description: Build a blameless incident retrospective rendered as HTML, Markdown, and PDF. Use when asked to "write a retro", create an "incident retrospective" or "postmortem", "import this Google Doc postmortem", run a "blameless review", or turn an incident timeline and its evidence into a reviewable record.
+description: Use when asked to "write a retro", an "incident retrospective" or "postmortem", "import this Google Doc postmortem", a "blameless review", or to turn an incident timeline and evidence into a reviewable record. Renders HTML, Markdown, and PDF.
 allowed-tools: Bash(python3:*, ls:*, cat:*, pdftoppm:*, wrangler:*, npm:*, open:*, wlm:*, slop-cop:*, uvx:*, ssh:*, rsync:*, cc-present:*), Bash(aws:*), Read, Write, Edit, Glob, Grep, AskUserQuestion
 ---
 

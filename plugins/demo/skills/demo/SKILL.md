@@ -1,6 +1,6 @@
 ---
 name: demo
-description: Decide if a demo video shows a reviewer what the diff cannot, record it, and keep a cc-ui demo page per project. Use when writing a PR body for a change with visible behavior, after opening or merging such a PR, or when the user asks for a demo, a video, a walkthrough, or how to try something.
+description: Use when writing a PR body for a visible-behavior change, after opening or merging one, or asked for a demo, video, walkthrough, or how to try something. Records a video if it shows a reviewer what the diff can't; keeps per-project cc-ui demo pages.
 allowed-tools: Bash, Read, Write, Edit, Skill
 ---
 # Demo: show the change working

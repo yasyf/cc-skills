@@ -1,6 +1,6 @@
 ---
 name: slop-cop
-description: Check a file (or piece of text) for LLM-generated prose tells using the slop-cop CLI. Use when the user asks to "check/lint/scan this file for slop", "find LLM tells in <file>", "run slop-cop on <path>", or wants a violations report for a doc, README, blog post, PR description, or commit message.
+description: Use when asked to "check/lint/scan this file for slop", "find LLM tells in <file>", "run slop-cop on <path>", or for a violations report on a doc, README, blog post, PR description, or commit message. Checks a file or text for LLM prose tells.
 allowed-tools: Bash(slop-cop:*), Bash(bash:*), Read
 ---
 

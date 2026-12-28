@@ -1,6 +1,6 @@
 ---
 name: refresh
-description: Headless refresh of a Claude-maintained summaries sidecar in a consumer repo. Use when running inside a consumer repo's scheduled Claude workflow or when asked to refresh a summaries sidecar; consumer skills (e.g. /gh-profile:refresh) wrap this with repo-specific steps.
+description: Use when running inside a consumer repo's scheduled Claude workflow or asked to refresh a summaries sidecar; consumer skills (e.g. /gh-profile:refresh) wrap this with repo-specific steps. Headless refresh of a Claude-maintained sidecar.
 allowed-tools: Bash(gh:*, git:*, python3:*, date:*), Read, Write, Edit, Glob, Grep
 ---
 

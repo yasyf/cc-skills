@@ -1,6 +1,6 @@
 ---
 name: gh-profile
-description: Create or non-destructively refresh a fancy GitHub profile README (the special <username>/<username> repo) from real GitHub data. Use when asked to "make my GitHub profile fancy", create/update/refresh a profile README, set up the github.com/<me> page, or work on the <username>/<username> repo.
+description: Use when asked to "make my GitHub profile fancy", create/update/refresh a profile README, set up the github.com/<me> page, or work on the <username>/<username> repo. Creates or non-destructively refreshes that profile README from real GitHub data.
 allowed-tools: Bash(gh:*, git:*, python3:*, uv:*, mktemp:*, op:*, ls:*, cat:*, curl:*, open:*), Read, Write, Edit, Glob, Grep
 ---
 

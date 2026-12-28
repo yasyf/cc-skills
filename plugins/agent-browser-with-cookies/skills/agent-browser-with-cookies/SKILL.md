@@ -1,6 +1,6 @@
 ---
 name: agent-browser-with-cookies
-description: Run AUTHENTICATED agent-browser automation by reusing your local browser login. Use when a browser task needs you to be logged in (dashboards, gated pages, account settings, an app that calls a separate API host, "do X on <site> as me", "use my session/cookies") and the user is already signed in.
+description: Use when a browser task needs the user's login and they are already signed in — dashboards, gated pages, account settings, an app calling a separate API host, "do X on <site> as me", "use my session/cookies". Runs agent-browser on local cookies.
 allowed-tools: Bash(cookiesync:*), Bash(bash:*), Bash(open:*), Bash(brew install:*), Read
 effort: medium
 ---

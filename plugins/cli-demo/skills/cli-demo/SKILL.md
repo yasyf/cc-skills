@@ -1,6 +1,6 @@
 ---
 name: cli-demo
-description: Generate an animated SVG terminal demo of a CLI using evp, refining it in a render-and-inspect loop. Use when the user asks to "make/record a terminal demo of <cli>", wants an "animated SVG/GIF demo of a command", a "VHS-style terminal recording", or a demo GIF/SVG for a README.
+description: Use when asked to "make/record a terminal demo of <cli>", for an "animated SVG/GIF demo of a command", a "VHS-style terminal recording", or a demo GIF/SVG for a README. Builds an animated SVG demo with evp in a render-and-inspect loop.
 allowed-tools: Bash, Read, Write, Edit
 ---
 # CLI Demo (evp)

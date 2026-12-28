@@ -1,6 +1,6 @@
 ---
 name: apple-certs
-description: Mint and stash a Developer ID Application signing certificate and an App Store Connect notary API key for a signed-app repo. Use when MACOS_SIGN_P12 / MACOS_NOTARY_* need filling, when renewing an expiring Developer ID cert, or when setting up notarization for a new signed macOS app.
+description: Use when MACOS_SIGN_P12 / MACOS_NOTARY_* need filling, renewing an expiring Developer ID cert, or setting up notarization for a new signed macOS app. Mints and stashes a Developer ID Application signing cert and App Store Connect notary API key.
 allowed-tools: Bash(bash:*, openssl:*, security:*, codesign:*, curl:*, gh:*, op:*, base64:*, cookiesync:*, open:*, pkill:*), Read
 effort: medium
 ---
