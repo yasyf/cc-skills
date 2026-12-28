@@ -105,7 +105,6 @@ def test_each_plugin_has_valid_cursor_manifest_sharing_components() -> None:
     ("workflow", "plugin"),
     [
         pytest.param("codex-release.yml", "codex", id="codex"),
-        pytest.param("slop-cop-descriptor.yml", "slop-cop", id="slop-cop"),
     ],
 )
 def test_a_release_workflow_moves_and_stages_the_cursor_versions_with_the_claude_manifest(workflow: str, plugin: str) -> None:
@@ -150,3 +149,10 @@ def test_cc_format_hooks_are_overridden_with_cursor_hooks_json() -> None:
             assert isinstance(entries, list)
             for item in entries:
                 assert isinstance(item.get("command"), str) and item["command"]
+
+
+def test_slop_cop_duplicate_listing_and_refresh_retired() -> None:
+    for path in (CLAUDE_MARKETPLACE, CURSOR_MARKETPLACE):
+        names = {entry["name"] for entry in json.loads(path.read_text())["plugins"]}
+        assert "slop-cop" not in names, f"{path.name} must not carry duplicate slop-cop@skills listing"
+    assert not (WORKFLOWS / "slop-cop-descriptor.yml").exists()

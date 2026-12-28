@@ -204,12 +204,12 @@ structure, per-provider model behavior) and a follow-up `/slop-cop-check` on the
 file. `skip_if` suppresses the nudge once the `llm-prompts` or `slop-cop` skill has been
 used in the session.
 
-Needs the `llm-prompts@skills` and `slop-cop@skills` plugins — the scaffolded
-`.claude/settings.json` already enables both from the `yasyf/cc-skills` marketplace, so they
-activate when the folder is trusted (no manual `/plugin install`). To remove the nudge,
-override it with a local `prompts` hook and set `"llm-prompts@skills"` / `"slop-cop@skills"`
+Needs the `llm-prompts@skills` and `slop-cop@slop-cop` plugins — the scaffolded
+`.claude/settings.json` already enables both (from `yasyf/cc-skills` and `yasyf/slop-cop`),
+so they activate when the folder is trusted (no manual `/plugin install`). To remove the nudge,
+override it with a local `prompts` hook and set `"llm-prompts@skills"` / `"slop-cop@slop-cop"`
 to `false` under `enabledPlugins` in `settings-overrides.fragment.json`, then re-render (keep
-`slop-cop@skills` if the `docs` nudge remains — its nudge runs slop-cop too). Tailor by
+`slop-cop@slop-cop` if the `docs` nudge remains — its nudge runs slop-cop too). Tailor by
 extending `PROMPT_MARKERS` for other prompt dialects.
 
 ### `docs` (general pack)
@@ -225,7 +225,7 @@ Needs the `writing-docs@skills` plugin — the scaffolded `.claude/settings.json
 already enables it from the `yasyf/cc-skills` marketplace, so it activates when the
 folder is trusted (no manual `/plugin install`). To remove the nudge, override it with
 a local `docs` hook and set `"writing-docs@skills": false` under `enabledPlugins` in
-`settings-overrides.fragment.json`, then re-render (keep `slop-cop@skills` if the
+`settings-overrides.fragment.json`, then re-render (keep `slop-cop@slop-cop` if the
 `prompts` nudge remains).
 
 ### `tasks` (general pack)

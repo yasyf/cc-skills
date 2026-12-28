@@ -1,6 +1,6 @@
 # ![cc-skills](docs/assets/readme-banner.webp)
 
-**The twelve skills Claude Code forgot to ship.** cc-skills is a plugin marketplace where one add covers prose linting, repo scaffolding, animated CLI demos, and image gen; each plugin installs on its own.
+**The twelve skills Claude Code forgot to ship.** cc-skills is a plugin marketplace where one add covers second opinions, repo scaffolding, animated CLI demos, and image gen; each plugin installs on its own.
 
 [![Claude Code marketplace](https://img.shields.io/badge/claude--code-marketplace-blueviolet)](https://code.claude.com/docs/en/plugin-marketplaces)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
@@ -14,14 +14,14 @@
 That one add registers the marketplace as `skills`. Pick plugins from the `/plugin` browser, or install one directly:
 
 ```text
-/plugin install slop-cop@skills
+/plugin install repo-bootstrap@skills
 ```
 
 Driving with an agent? Paste this:
 
 ```text
 /plugin marketplace add yasyf/cc-skills
-/plugin install slop-cop@skills
+/plugin install codex@skills
 /plugin install repo-bootstrap@skills
 /plugin install cli-demo@skills
 ```
@@ -32,13 +32,13 @@ Driving with an agent? Paste this:
 
 ### Catch LLM prose tells before they ship
 
-You stopped noticing the hedge stacks, em-dash pileups, and `delve`s in your own READMEs and PR descriptions months ago. With slop-cop installed, ask:
+You stopped noticing the hedge stacks, em-dash pileups, and `delve`s in your own READMEs and PR descriptions months ago. Install the canonical plugin from [yasyf/slop-cop](https://github.com/yasyf/slop-cop) (`/plugin marketplace add yasyf/slop-cop`, `/plugin install slop-cop@slop-cop`) and ask:
 
 ```text
 Run slop-cop on README.md
 ```
 
-The skill runs the prebuilt `slop-cop` binary and reports each violation with its line and rule. A `SessionStart` hook fetches the binary, so no Go toolchain is required. Report-only by default; it rewrites only when you ask.
+The canonical `slop-cop@slop-cop` plugin runs the prebuilt `slop-cop` binary and reports each violation with its line and rule. A `SessionStart` hook fetches the binary, so no Go toolchain is required. Report-only by default; it rewrites only when you ask.
 
 ### Scaffold a Python, Go, or Swift repo with docs, hooks, and releases wired in
 
@@ -68,7 +68,7 @@ The table below is the full catalog; each plugin's own README covers install, pr
 
 | Plugin | What you get |
 |---|---|
-| [slop-cop](plugins/slop-cop) | Catches LLM prose tells in any file, from filler intensifiers to negation pivots. A `SessionStart` hook fetches the prebuilt binary. |
+| [slop-cop](https://github.com/yasyf/slop-cop) | Catches LLM prose tells in any file, from filler intensifiers to negation pivots. Retired from `@skills`; install the canonical `slop-cop@slop-cop` plugin from [yasyf/slop-cop](https://github.com/yasyf/slop-cop). |
 | [codex](plugins/codex) | A second opinion from OpenAI's Codex CLI when you're stuck, plus image generation via its `$imagegen` skill. Needs `codex` on `PATH`. |
 | [open-pr](plugins/open-pr) | Opens pull requests matched to the repo's merged PR history and contribution guidelines, then watches CI and bot reviews in the background until the PR is ready to merge. Needs `ccx`, `gh`, `jq`, and the `captain-hook` plugin. |
 | [repo-bootstrap](plugins/repo-bootstrap) | A new repo with agent docs, guard hooks, brand images, and opinionated Python, Go, or Swift layers, scaffolded in one pass. |

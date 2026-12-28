@@ -4,15 +4,9 @@
     "name": "Yasyf Mohamedali"
   },
   "metadata": {
-    "description": "Small, focused agent skills: prose linting (slop-cop), second opinions (codex), delivery surface dispatch (show), PR demos and project demo pages (demo), PR opening and watch (open-pr), architecture design docs (design-doc), incident retrospectives (incident-retro), live dashboards (live-dashboard), long-running drives (long-running), planning (plans), docs writing (writing-docs), repo scaffolding (repo-bootstrap), image generation (gen-image), GitHub profile READMEs (gh-profile), summaries sidecars (repo-summaries), animated CLI demos (cli-demo), and authenticated browser sessions (agent-browser-with-cookies)."
+    "description": "Small, focused agent skills: second opinions (codex), delivery surface dispatch (show), PR demos and project demo pages (demo), PR opening and watch (open-pr), architecture design docs (design-doc), incident retrospectives (incident-retro), live dashboards (live-dashboard), long-running drives (long-running), planning (plans), docs writing (writing-docs), repo scaffolding (repo-bootstrap), image generation (gen-image), GitHub profile READMEs (gh-profile), summaries sidecars (repo-summaries), animated CLI demos (cli-demo), and authenticated browser sessions (agent-browser-with-cookies)."
   },
   "plugins": [
-    {
-      "name": "slop-cop",
-      "source": "plugins/slop-cop",
-      "description": "Run slop-cop on a file to catch LLM-generated prose tells.",
-      "version": "0.1.80"
-    },
     {
       "name": "codex",
       "source": "plugins/codex",

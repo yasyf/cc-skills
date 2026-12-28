@@ -127,6 +127,13 @@ def test_settings_base_fragment_enables_cc_guides():
     ), "settings-base fragment must register the cc-guides marketplace at yasyf/cc-guides"
 
 
+def test_settings_base_fragment_uses_canonical_slop_cop():
+    base = json.loads((GUIDES_JSON / "settings-base.json").read_text())
+    assert "slop-cop@skills" not in base["enabledPlugins"]
+    assert base["enabledPlugins"]["slop-cop@slop-cop"] is True
+    assert base["extraKnownMarketplaces"]["slop-cop"]["source"]["repo"] == "yasyf/slop-cop"
+
+
 def test_settings_base_fragment_disables_artifact():
     """Fragment-level guard: settings-base must hide the built-in Artifact tool
     (disableArtifact: true) so presentation flows through chat or a cc-present live board.

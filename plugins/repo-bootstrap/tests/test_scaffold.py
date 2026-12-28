@@ -58,7 +58,7 @@ def test_postrelease_workflows_dispatch_exact_commit():
         assert "required: true" in workflow
     assert "ref: ${{ inputs.commit || github.sha }}" in ci
     assert "commit: ${{ inputs.commit || github.sha }}" in guides
-    for name in ("codex-release.yml", "slop-cop-descriptor.yml"):
+    for name in ("codex-release.yml",):
         release = (root / ".github/workflows" / name).read_text()
         assert "actions: write" in release
         assert 'echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"' in release

@@ -65,10 +65,10 @@
   NOTEs a demo asset the README still references.
 - **No prompt-writing nudge**: the nudge ships in the `general` pack — override it with a
   local `.claude/hooks/prompts.py` (see `reference/hooks.md`), then set
-  `"slop-cop@skills"` / `"llm-prompts@skills"` to `false` under `enabledPlugins` in
-  `settings-overrides.fragment.json` and re-render (keep `slop-cop@skills` if you keep the docs nudge).
+  `"slop-cop@slop-cop"` / `"llm-prompts@skills"` to `false` under `enabledPlugins` in
+  `settings-overrides.fragment.json` and re-render (keep `slop-cop@slop-cop` if you keep the docs nudge).
 - **No docs nudge**: the nudge ships in the `general` pack — override it with a local
   `.claude/hooks/docs.py` (see `reference/hooks.md`), then set `"writing-docs@skills": false`
   under `enabledPlugins` in `settings-overrides.fragment.json` and re-render (keep
-  `slop-cop@skills` if the prompt-writing nudge remains).
+  `slop-cop@slop-cop` if the prompt-writing nudge remains).
 - **Monorepos**: out of scope — this skill scaffolds single-package repos.
