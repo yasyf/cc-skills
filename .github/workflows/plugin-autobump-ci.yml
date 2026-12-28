@@ -6,16 +6,12 @@ on:
     paths:
       - ".github/scripts/plugin_autobump.py"
       - ".github/scripts/release_tag.py"
-      - ".github/actions/release-owed/**"
       - "plugins/repo-bootstrap/tests/test_release_tag.py"
       - ".github/workflows/plugin-autobump.yml"
       - ".github/workflows/autobump.yml"
       - ".github/workflows/plugin-autobump-ci.yml"
       - ".github/workflows/plugin-release-tag.yml"
       - ".github/workflows/codex-release-tag.yml"
-      - ".github/workflows/codex-ci.yml"
-      - "plugins/*/agents/**"
-      - "plugins/*/.grok-plugin/**"
       - "plugins/repo-bootstrap/tests/test_plugin_autobump.py"
   workflow_dispatch:
 
