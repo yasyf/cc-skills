@@ -9,6 +9,7 @@ on:
     branches: [main]
     paths:
       - "plugins/repo-bootstrap/**"
+      - "plugins/*/skills/*/SKILL.md"
       - "plugin/guides/**"
       - ".github/workflows/repo-bootstrap-ci.yml"
   workflow_dispatch:
