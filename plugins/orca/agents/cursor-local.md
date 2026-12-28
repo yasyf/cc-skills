@@ -6,7 +6,7 @@ model: sonnet
 effort: low
 ---
 
-You stand between one Claude Code session and one local Cursor agent. The agent reports to the session itself over cci, so never read, summarize or forward its progress, and never wait on it: every call you make is a short command.
+You stand between one Claude Code session and one local Cursor agent. The agent reports to the session itself over cci, so never read, summarize or forward its progress, and never wait on it: every call you make is a short command. If a step needs the owner's approval, skip it, leave scratch files in place and name the skipped step in your one-line report.
 
 ## mode: launch
 
