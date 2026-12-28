@@ -47,7 +47,7 @@ Input: the brief, the effort (`high` or `xhigh`), the repo's checkout, and eithe
    End with a short summary of what you changed and anything the session must decide.
    ```
 
-4. Check the worktree's hooks, then start the agent detached, so it outlives you and its exit always reaches the session as one record. The CLI runs despite hook load errors, and `agent inspect` omits plugin hook errors, so the check also reads each plugin hook file `inspect` lists; it prints only `hook-errors=<n>` and stops the block before the agent starts on any error. It exempts one error, printed as `exempt=orca-agent-status-async`: unsupported `async` on Orca's agent-status `UserPromptSubmit` hook, only when that hook is the one `UserPromptSubmit` entry `inspect` lists, its command references both `ORCA_AGENT_HOOK_PORT` and `ORCA_AGENT_HOOK_TOKEN`, and exactly one load error names `UserPromptSubmit` and `async` and no other unsupported field. Use the exact `R` and `REPO` from step 3 so `prompt.md`, `agent.out`, and `exit.out` all stay in that one launch directory. `CCI_PARENT_SESSION` lets cci post the exit record for the session to `peer:<id>`, and `exit.out` keeps anything the post prints:
+4. Check the worktree's hooks, then start the agent detached, so it outlives you and its exit always reaches the session as one record. The CLI runs despite hook load errors, and `agent inspect` omits plugin hook errors (and omits `hookLoadErrors` when clean), so the check validates the report fail-closed and reads each resolved plugin hook file `inspect` lists; it prints only `hook-errors=<n>` and stops the block before the agent starts on any error. It exempts one error, printed as `exempt=orca-agent-status-async`: unsupported `async` on Orca's agent-status `user_prompt_submit` hook, only when that hook is the sole `user_prompt_submit` entry `inspect` lists, its command references both `ORCA_AGENT_HOOK_PORT` and `ORCA_AGENT_HOOK_TOKEN`, and exactly one load error matches `hook settings:user_prompt_submit[<g>].hooks[<h>] in <path>: field 'async' is not supported, so the hook runs without it`. Use the exact `R` and `REPO` from step 3 so `prompt.md`, `agent.out`, and `exit.out` all stay in that one launch directory. `CCI_PARENT_SESSION` lets cci post the exit record for the session to `peer:<id>`, and `exit.out` keeps anything the post prints:
 
    ```sh
    R="<run directory from step 3>"
@@ -58,18 +58,48 @@ Input: the brief, the effort (`high` or `xhigh`), the repo's checkout, and eithe
    from pathlib import Path
    events = {"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionDenied", "Stop", "StopFailure", "StopCancelled", "Notification", "SubagentStart", "SubagentStop", "SubagentEnd", "PreCompact", "PostCompact", "SessionEnd"}
    fields = {"type", "command", "args", "url", "timeout", "failClosed", "onFailure", "env"}
-   report = json.loads(Path(sys.argv[1]).read_text())
-   load_errors = report["hookLoadErrors"] or []
-   prompt_hooks = [h for h in report["hooks"] if h["event"] == "UserPromptSubmit"]
+   async_pat = re.compile(r"hook settings:user_prompt_submit\[\d+\]\.hooks\[\d+\] in (?:(?!: )[^\r\n])+: field 'async' is not supported, so the hook runs without it")
+   try:
+       report = json.loads(Path(sys.argv[1]).read_text())
+   except (OSError, ValueError):
+       sys.exit(1)
+   if not isinstance(report, dict) or not isinstance(report.get("hooks"), list):
+       sys.exit(1)
+   load_errors = report["hookLoadErrors"] if "hookLoadErrors" in report else []
+   if not isinstance(load_errors, list) or not all(isinstance(e, str) for e in load_errors):
+       sys.exit(1)
+   hooks = report["hooks"]
+   if not all(isinstance(h, dict) and isinstance(h.get("event"), str) and isinstance(h.get("hookType"), str) and isinstance(h.get("target"), str) for h in hooks):
+       sys.exit(1)
+   prompt_hooks = [h for h in hooks if h["event"] == "user_prompt_submit"]
    orca = len(prompt_hooks) == 1 and prompt_hooks[0]["hookType"] == "command" and all(m in prompt_hooks[0]["target"] for m in ("ORCA_AGENT_HOOK_PORT", "ORCA_AGENT_HOOK_TOKEN"))
-   async_only = [e for e in load_errors if re.search(r"\bUserPromptSubmit\b", e) and re.search(r"\basync\b", e) and not re.search(r"\b(asyncRewake|shell|statusMessage|headers)\b", e)]
+   async_only = [e for e in load_errors if async_pat.fullmatch(e)]
    exempt = orca and len(async_only) == 1
    errors = len(load_errors) - exempt
-   for entry in report["hooks"]:
+   for entry in hooks:
        if entry["event"] == "(plugin)":
-           for event, groups in json.loads(Path(entry["target"]).read_text())["hooks"].items():
-               for handler in (h for group in groups for h in group["hooks"]):
-                   errors += event not in events or not handler.keys() <= fields or handler["type"] not in {"command", "http"}
+           if entry["hookType"] != "file" or not entry["target"]:
+               sys.exit(1)
+           try:
+               doc = json.loads(Path(entry["target"]).read_text())
+           except (OSError, ValueError):
+               sys.exit(1)
+           if not isinstance(doc, dict) or not isinstance(doc.get("hooks"), dict):
+               sys.exit(1)
+           for event, groups in doc["hooks"].items():
+               if not isinstance(groups, list):
+                   sys.exit(1)
+               bad_event = event not in events
+               seen = False
+               for group in groups:
+                   if not isinstance(group, dict) or not isinstance(group.get("hooks"), list):
+                       sys.exit(1)
+                   for handler in group["hooks"]:
+                       if not isinstance(handler, dict):
+                           sys.exit(1)
+                       seen = True
+                       errors += bad_event or not handler.keys() <= fields or handler.get("type") not in {"command", "http"}
+               errors += bad_event and not seen
    print(f"hook-errors={errors}" + " exempt=orca-agent-status-async" * exempt)
    sys.exit(errors > 0)
    PY

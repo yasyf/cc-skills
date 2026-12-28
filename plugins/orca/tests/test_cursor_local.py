@@ -14,7 +14,8 @@ from pathlib import Path
 
 DOC = Path(__file__).resolve().parents[1] / "agents/cursor-local.md"
 ORCA_STATUS_TARGET = 'if [ -n "${ORCA_AGENT_HOOK_PORT-}" ] && [ -n "${ORCA_AGENT_HOOK_TOKEN-}" ]; then synthetic-orca-status; fi'
-ORCA_ASYNC_ERROR = "hook settings:UserPromptSubmit[0][0] in /synthetic/settings.json: unsupported handler field 'async'"
+ORCA_ASYNC_ERROR = "hook settings:user_prompt_submit[0].hooks[0] in /synthetic/settings.json: field 'async' is not supported, so the hook runs without it"
+GROK_MANIFESTS = ("plugin.json", ".grok-plugin/plugin.json", ".claude-plugin/plugin.json")
 
 FAKE_AGENT = """#!/usr/bin/env python3
 import json, os, re, subprocess, sys, time
@@ -96,6 +97,17 @@ with open(log_dir / "lock", "w") as lock:
 """
 
 
+def resolve_grok_plugin_hooks(plugin_root: Path) -> Path:
+    for rel in GROK_MANIFESTS:
+        manifest_path = plugin_root / rel
+        if manifest_path.is_file():
+            hooks_rel = json.loads(manifest_path.read_text()).get("hooks")
+            if isinstance(hooks_rel, str):
+                return (plugin_root / hooks_rel).resolve()
+            break
+    return (plugin_root / "hooks/hooks.json").resolve()
+
+
 def extract_sh_blocks(text: str) -> list[str]:
     blocks = re.findall(r"```sh\n(.*?)\n[ \t]*```", text, flags=re.DOTALL)
     return [textwrap.dedent(block).strip() for block in blocks]
@@ -175,15 +187,31 @@ class CursorLocalLauncherTests(unittest.TestCase):
         self.assertEqual(len(blocks), 2, "cursor-local.md should have step 3 setup and step 4 launch sh blocks")
         self.setup_block, self.launch_block = blocks
 
-    def write_inspect(self, load_errors: list[str] | None, plugin_hooks: list[dict], prompt_targets: tuple[str, ...] = ()) -> None:
+    def write_inspect(
+        self,
+        load_errors: list[str] | None,
+        plugin_hooks: list[dict] | list[Path],
+        prompt_targets: tuple[str, ...] = (),
+        prompt_hook_type: str = "command",
+    ) -> None:
         hooks = []
         for i, plugin in enumerate(plugin_hooks):
-            path = self.root / f"plugin-{i}/hooks/hooks.json"
-            path.parent.mkdir(parents=True)
-            path.write_text(json.dumps({"hooks": plugin}))
-            hooks.append({"event": "(plugin)", "hookType": "file", "target": str(path), "source": {"plugin": f"synthetic-{i}"}, "matcher": None})
-        prompt_hooks = [{"event": "UserPromptSubmit", "hookType": "command", "target": target, "source": "user", "matcher": None} for target in prompt_targets]
-        report = {"hookLoadErrors": load_errors, "hooks": [{"event": "PreToolUse", "hookType": "command", "target": "true", "source": "user", "matcher": None}, *prompt_hooks, *hooks]}
+            if isinstance(plugin, Path):
+                path = plugin
+                plugin_root = path.parent.parent
+            else:
+                plugin_root = self.root / f"plugin-{i}"
+                path = plugin_root / "hooks/hooks.json"
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(json.dumps({"hooks": plugin}))
+            hooks.append({"event": "(plugin)", "hookType": "file", "target": str(path), "source": {"plugin": {"pluginName": f"synthetic-{i}", "path": str(plugin_root)}}, "matcher": None})
+        prompt_hooks = [
+            {"event": "user_prompt_submit", "hookType": prompt_hook_type, "target": target, "source": {"user": {"path": "/synthetic/.claude"}}, "matcher": None}
+            for target in prompt_targets
+        ]
+        report: dict[str, object] = {"hooks": [{"event": "pre_tool_use", "hookType": "command", "target": "true", "source": {"user": {"path": "/synthetic/.claude"}}, "matcher": None}, *prompt_hooks, *hooks]}
+        if load_errors is not None:
+            report["hookLoadErrors"] = load_errors
         (self.root / "inspect.json").write_text(json.dumps(report))
 
     def run_setup(self, worktree: Path, branch: str) -> tuple[Path, str]:
@@ -505,7 +533,7 @@ class CursorLocalLauncherTests(unittest.TestCase):
         wt, head = init_repo(self.root / "repos/theta", branch=branch, remote_url="https://github.com/example/theta.git")
         run_dir, repo = self.run_setup(wt, branch)
         (run_dir / "prompt.md").write_text(json.dumps({"tag": "orca"}) + "\n")
-        self.write_inspect([ORCA_ASYNC_ERROR], [], (ORCA_STATUS_TARGET,))
+        self.write_inspect([ORCA_ASYNC_ERROR.replace("[0].hooks[0]", "[2].hooks[1]")], [], (ORCA_STATUS_TARGET,))
 
         self.start_launch(run_dir, repo, "high", wt, "sess-o", branch, check="hook-errors=0 exempt=orca-agent-status-async")
 
@@ -518,22 +546,95 @@ class CursorLocalLauncherTests(unittest.TestCase):
         wt, _ = init_repo(self.root / "repos/iota", branch=branch, remote_url="https://github.com/example/iota.git")
         port_only = 'if [ -n "${ORCA_AGENT_HOOK_PORT-}" ]; then synthetic-orca-status; fi'
         cases = {
-            "token reference missing": ([ORCA_ASYNC_ERROR], (port_only,), "hook-errors=1"),
-            "second prompt hook": ([ORCA_ASYNC_ERROR], (ORCA_STATUS_TARGET, "synthetic-prompt-hook"), "hook-errors=1"),
-            "async with headers": ([ORCA_ASYNC_ERROR.replace("'async'", "'async', 'headers'")], (ORCA_STATUS_TARGET,), "hook-errors=1"),
-            "async on another event": ([ORCA_ASYNC_ERROR.replace("UserPromptSubmit", "SessionStart")], (ORCA_STATUS_TARGET,), "hook-errors=1"),
-            "two async errors": ([ORCA_ASYNC_ERROR, ORCA_ASYNC_ERROR.replace("[0][0]", "[1][0]")], (ORCA_STATUS_TARGET,), "hook-errors=2"),
-            "another error alongside": ([ORCA_ASYNC_ERROR, "hook settings:Setup[0][0] in /synthetic/settings.json: unknown event"], (ORCA_STATUS_TARGET,), "hook-errors=1 exempt=orca-agent-status-async"),
+            "token reference missing": ([ORCA_ASYNC_ERROR], (port_only,), "command", "hook-errors=1"),
+            "second prompt hook": ([ORCA_ASYNC_ERROR], (ORCA_STATUS_TARGET, "synthetic-prompt-hook"), "command", "hook-errors=1"),
+            "non-command prompt hook": ([ORCA_ASYNC_ERROR], (ORCA_STATUS_TARGET,), "http", "hook-errors=1"),
+            "arbitrary mixed fields": ([ORCA_ASYNC_ERROR.replace("'async'", "'async', 'custom'")], (ORCA_STATUS_TARGET,), "command", "hook-errors=1"),
+            "async on another event": ([ORCA_ASYNC_ERROR.replace("user_prompt_submit", "session_start")], (ORCA_STATUS_TARGET,), "command", "hook-errors=1"),
+            "pascalcase event name": ([ORCA_ASYNC_ERROR.replace("user_prompt_submit", "UserPromptSubmit")], (ORCA_STATUS_TARGET,), "command", "hook-errors=1"),
+            "two async errors": ([ORCA_ASYNC_ERROR, ORCA_ASYNC_ERROR.replace("[0].hooks[0]", "[1].hooks[0]")], (ORCA_STATUS_TARGET,), "command", "hook-errors=2"),
+            "another error alongside": ([ORCA_ASYNC_ERROR, "hook settings:setup[0].hooks[0] in /synthetic/settings.json: unknown hook event"], (ORCA_STATUS_TARGET,), "command", "hook-errors=1 exempt=orca-agent-status-async"),
         }
-        for name, (load_errors, prompt_targets, printed) in cases.items():
+        for name, (load_errors, prompt_targets, hook_type, printed) in cases.items():
             with self.subTest(name):
                 run_dir, repo = self.run_setup(wt, branch)
-                self.write_inspect(load_errors, [], prompt_targets)
+                self.write_inspect(load_errors, [], prompt_targets, prompt_hook_type=hook_type)
 
                 with self.assertRaises(subprocess.CalledProcessError) as caught:
                     self.start_launch(run_dir, repo, "high", wt, "sess-m", branch)
 
                 self.assertEqual(caught.exception.output.strip(), printed)
+                self.assertFalse((run_dir / "agent.out").exists())
+        self.assertEqual(list(self.cci_log_dir.glob("*.json")), [])
+
+    def test_grok_manifest_targets_are_distinguished_from_cursor_marketplace_files(self) -> None:
+        branch = "fix/manifests"
+        wt, head = init_repo(self.root / "repos/kappa", branch=branch, remote_url="https://github.com/example/kappa.git")
+
+        cursor_only = self.root / "plugin-cursor-only"
+        for rel, payload in (
+            (".claude-plugin/plugin.json", {"name": "synthetic-cursor-only"}),
+            ("hooks/hooks.json", {"hooks": {"Setup": [{"hooks": [{"type": "command", "command": "synthetic-setup"}]}]}}),
+            (".cursor-plugin/plugin.json", {"name": "synthetic-cursor-only", "hooks": "./.cursor-plugin/hooks.json"}),
+            (".cursor-plugin/hooks.json", {"version": 1, "hooks": {}}),
+        ):
+            p = cursor_only / rel
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps(payload))
+        resolved_cursor_only = resolve_grok_plugin_hooks(cursor_only)
+        self.assertEqual(resolved_cursor_only, (cursor_only / "hooks/hooks.json").resolve())
+        run_bad, repo = self.run_setup(wt, branch)
+        self.write_inspect(None, [resolved_cursor_only])
+        with self.assertRaises(subprocess.CalledProcessError) as caught:
+            self.start_launch(run_bad, repo, "high", wt, "sess-g1", branch)
+        self.assertEqual(caught.exception.output.strip(), "hook-errors=1")
+        self.assertFalse((run_bad / "agent.out").exists())
+
+        grok_override = self.root / "plugin-grok-override"
+        for rel, payload in (
+            (".grok-plugin/plugin.json", {"name": "synthetic-grok", "hooks": "./.grok-plugin/hooks.json"}),
+            (".grok-plugin/hooks.json", {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "synthetic-start"}]}]}}),
+            (".claude-plugin/plugin.json", {"name": "synthetic-grok"}),
+            ("hooks/hooks.json", {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "synthetic-start", "async": True}]}]}}),
+            (".cursor-plugin/plugin.json", {"name": "synthetic-grok", "hooks": "./.cursor-plugin/hooks.json"}),
+            (".cursor-plugin/hooks.json", {"version": 1, "hooks": {"sessionStart": [{"command": "synthetic-start"}]}}),
+        ):
+            p = grok_override / rel
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps(payload))
+        resolved_grok = resolve_grok_plugin_hooks(grok_override)
+        self.assertEqual(resolved_grok, (grok_override / ".grok-plugin/hooks.json").resolve())
+        run_ok, repo = self.run_setup(wt, branch)
+        (run_ok / "prompt.md").write_text(json.dumps({"tag": "grok-manifest"}) + "\n")
+        self.write_inspect(None, [resolved_grok])
+        self.start_launch(run_ok, repo, "high", wt, "sess-g2", branch)
+        (record,) = self.wait_for_cci_records(1)
+        self.assertEqual(record["kind"], "done")
+        self.assertEqual(parse_exit_record(record["text"])["head"], head)
+
+    def test_malformed_inspect_reports_fail_closed(self) -> None:
+        branch = "fix/malformed"
+        wt, _ = init_repo(self.root / "repos/lambda", branch=branch, remote_url="https://github.com/example/lambda.git")
+        cursor_hooks = self.root / "plugin-cursor-flat/.cursor-plugin/hooks.json"
+        cursor_hooks.parent.mkdir(parents=True, exist_ok=True)
+        cursor_hooks.write_text(json.dumps({"version": 1, "hooks": {"sessionStart": [{"command": "synthetic-start"}]}}))
+        cases = {
+            "invalid json": "{not-json",
+            "non-object root": json.dumps([]),
+            "missing hooks": json.dumps({}),
+            "null hookLoadErrors": json.dumps({"hookLoadErrors": None, "hooks": []}),
+            "non-string load error": json.dumps({"hookLoadErrors": [123], "hooks": []}),
+            "malformed hook entry": json.dumps({"hooks": [{"event": "user_prompt_submit", "hookType": "command"}]}),
+            "inline plugin hook": json.dumps({"hooks": [{"event": "(plugin)", "hookType": "inline", "target": ""}]}),
+            "cursor-format plugin file": json.dumps({"hooks": [{"event": "(plugin)", "hookType": "file", "target": str(cursor_hooks)}]}),
+        }
+        for name, raw in cases.items():
+            with self.subTest(name):
+                run_dir, repo = self.run_setup(wt, branch)
+                (self.root / "inspect.json").write_text(raw)
+                with self.assertRaises(subprocess.CalledProcessError) as caught:
+                    self.start_launch(run_dir, repo, "high", wt, "sess-x", branch)
+                self.assertEqual(caught.exception.output.strip(), "")
                 self.assertFalse((run_dir / "agent.out").exists())
         self.assertEqual(list(self.cci_log_dir.glob("*.json")), [])
 
