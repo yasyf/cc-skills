@@ -247,3 +247,13 @@ section carries these parts.
    lists, and `retro.py evidence slack new` for every Slack permalink.
 7. Run `retro.py check` and clear what it reports, then continue at the
    Draft phase in `SKILL.md`.
+
+## Import mode
+
+Import an existing Google Docs Markdown export into a draft:
+
+```bash
+$TOOL import-gdoc <md> [<docs.json>] --out <dir> [--tz <zone>]
+```
+
+Read the Import report in `NOTES.md`. Review every timestamp conversion, kind guess, actor, link classification, image, and unplaced block. The importer puts the document's own heading into `meta.subtitle` and leaves `meta.title` and `meta.tags` empty, recording that work in the import notes. Leave the title empty and run `prose --field meta.title --field meta.subtitle` to write both through gemini-4-argon. Supply topical tags yourself. Handles and twins also need completion through `prose`; collect the referenced evidence before continuing at Draft.

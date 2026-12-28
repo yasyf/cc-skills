@@ -1,9 +1,8 @@
 ---
 name: demo
-description: Decide whether a short demo video would show a pull request's reviewer something its diff and example cannot, and when it would, record it once the PR is open and attach it where the repo keeps recordings, never holding the PR open or unmerged for it; and keep one live cc-ui demo page per project, with its latest video, a path to try it, an architecture diagram, and a card for each of its PRs, current as those PRs land. Use when writing a PR body for a change with visible behavior (a screen, a command and its output, a request and its response, a job's effect), after opening or merging such a PR, when a feature or tool spanning several PRs first becomes usable or gains a PR, and when the user asks for a demo, a video, a walkthrough, or how to try something.
+description: Decide if a demo video shows a reviewer what the diff cannot, record it, and keep a cc-ui demo page per project. Use when writing a PR body for a change with visible behavior, after opening or merging such a PR, or when the user asks for a demo, a video, a walkthrough, or how to try something.
 allowed-tools: Bash, Read, Write, Edit, Skill
 ---
-
 # Demo: show the change working
 
 A reviewer trusts a change they have watched work, and the owner of a project
@@ -14,6 +13,8 @@ open it, get it reviewed and merge it on the usual schedule, and add the demo
 whenever it is ready, before or after the merge.
 
 ## When a video earns its place
+
+Use when writing a PR body for a change with visible behavior (a screen, a command and its output, a request and its response, a job's effect).
 
 Whether to film is the author's call. A video earns its place when the change
 is behavior that unfolds over time or across steps, such as an interaction,
@@ -78,51 +79,4 @@ usually spanning several PRs. Build its page without being asked once the
 project first does something a person can try, and update it in the same turn
 one of its PRs lands.
 
-The page is a cc-ui document (`{title, summary, glance, blocks}`); the kinds and
-their fields are in the `ui` pack reference (`cc-present pack list` prints its
-path) and in cc-ui's README. A page carries:
-
-- `glance`: where the project stands and what comes next.
-- `video`: the latest end-to-end demo, with `chapters` for its steps.
-- A `path` block titled "Try it", whose inline `steps` each carry a `label`,
-  the URL or command and what to look for in `text`, and an `image` of what
-  the reader should see; its first step says who can use it today.
-- `diagram`: an `arch` document of the parts and how data moves between them,
-  or Mermaid `source` for a flow.
-- One `change` card per PR, with its repo, number, status and a `lead` of why,
-  what and what it unblocks; its demo goes in the card's `media`.
-
-Reach for any other kind that shows the project better: `before_after` for a
-visible change, `chart` for a measured one, `timeline` for its history, or a
-`custom` applet for a toy the reader can drive.
-
-```json
-{
-  "title": "Runs list filters",
-  "summary": "Filter the runs list by status, owner and age.",
-  "glance": { "tone": "good", "status": "Live on staging", "next": "Saved filters" },
-  "blocks": [
-    { "kind": "video", "title": "Filtering runs", "src": "./pr-412-filter-bar.webm",
-      "chapters": [{ "at": 0, "label": "Open the list" }, { "at": 6, "label": "Filter by owner" }] },
-    { "kind": "path", "title": "Try it", "steps": [
-      { "label": "Open the runs list", "text": "Open `/runs` as the staging test account." },
-      { "label": "Filter by status", "text": "Pick **Failed**: only failed runs remain.",
-        "image": { "src": "./failed-filter.png", "alt": "Runs list showing only failed runs" } },
-      { "label": "Clear the filter", "text": "The full list returns." } ] },
-    { "kind": "diagram", "title": "How a filter reaches the query", "format": "mermaid",
-      "source": "flowchart LR\n  A[Filter bar] --> B[URL params] --> C[List API] --> D[(Runs table)]" },
-    { "kind": "change", "repo": "acme/app", "number": 412, "title": "Filter bar on the runs list", "status": "Merged", "tone": "good",
-      "lead": { "why": "Finding one run meant scrolling.", "what": "Adds status, owner and age filters.", "downstream": "Unblocks saved filters." } }
-  ]
-}
-```
-
-The document is the page's source, kept where the next session finds it: a
-cc-notes doc titled "<project> demo page", whose `when` is "a PR for <project>
-lands" and whose body is the JSON (`doc_add` once, `doc_edit` on each update,
-`doc_search` to find it). To show it, write that JSON to a file and run
-`cc-present show <file>`, which opens the page, serves the images and videos
-it names from local paths, and prints its link; running it again on the same
-file updates the page in place. When the work runs under ccu, `ccu page
-<subject> '<json>'` shows it there instead (`--page <id>` revises that page in
-place). Give the owner the page's link and the video's link in one line.
+Read [demo-page.md](reference/demo-page.md) when you build or update a project's demo page: the cc-ui blocks it carries, a worked JSON example, and where its source is kept and how to show it.

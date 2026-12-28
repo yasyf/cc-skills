@@ -69,3 +69,7 @@ Run this before merging any documentation change. The enforcement hook points th
 - [ ] The docs homepage shows the get-started command and the demo above the fold, before any feature grid.
 - [ ] Tutorial and walkthrough pages carry shown-output checkpoints every few steps.
 - [ ] Docs CI on the pushed commit is green — that run is the gate, never a local build. (A local repro, when a render problem needs iterating, uses the exact command CI runs; `great-docs-quarto.md` has it.)
+
+## Ship discipline
+
+Docs CI on the pushed commit is the gate, not a local build. Commit atomically per concern (one merge, one page family, or one link sweep per commit), and verify dead killed-page references are zero (`git grep`). Keep changelogs in Keep a Changelog format and verify accessibility (one H1, no skipped heading levels, alt text, descriptive links).
