@@ -356,7 +356,7 @@ def test_close_report_presence_uses_its_index_and_tracks_row_changes(state_root:
     assert state.has_close_reports("demo") == (order_state == "working" and report is not None)
     [selected] = [statement for statement in statements if statement.startswith("SELECT 1 FROM rows")]
     with closing(connect(path)) as db:
-        assert any("USING INDEX pending_close_reports" in row[3] for row in db.execute("EXPLAIN QUERY PLAN " + selected))
+        assert any(" INDEX pending_close_reports " in row[3] for row in db.execute("EXPLAIN QUERY PLAN " + selected))
         db.execute("UPDATE rows SET body = ? WHERE collection = 'orders' AND key = 'o1'", (json.dumps({"state": "working", "close_report": {"text": "Fixed"}}),))
     assert state.has_close_reports("demo")
     with closing(connect(path)) as db:
@@ -392,7 +392,7 @@ def test_owner_page_presence_uses_its_index(state_root: Path, monkeypatch: pytes
     assert state.has_owner_pages("demo") == pending
     [selected] = [statement for statement in statements if statement.startswith("SELECT 1 FROM rows")]
     with closing(connect(path)) as db:
-        assert any("USING INDEX pending_owner_pages" in row[3] for row in db.execute("EXPLAIN QUERY PLAN " + selected))
+        assert any(" INDEX pending_owner_pages " in row[3] for row in db.execute("EXPLAIN QUERY PLAN " + selected))
 
 
 def test_row_cache_updates_and_deletions_do_not_sort_unchanged_positions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
