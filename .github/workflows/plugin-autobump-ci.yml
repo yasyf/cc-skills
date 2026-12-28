@@ -39,4 +39,4 @@ jobs:
       - uses: astral-sh/setup-uv@v8.2.0
 
       - name: Test plugin autobump
-        run: uvx pytest plugins/repo-bootstrap/tests/test_plugin_autobump.py plugins/repo-bootstrap/tests/test_release_tag.py -q
+        run: uvx --with "pyyaml>=6" pytest plugins/repo-bootstrap/tests/test_plugin_autobump.py plugins/repo-bootstrap/tests/test_release_tag.py -q

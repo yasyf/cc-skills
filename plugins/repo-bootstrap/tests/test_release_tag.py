@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = REPO_ROOT / ".github" / "scripts" / "release_tag.py"
@@ -154,36 +155,16 @@ def test_dry_run_tags_nothing(repo: Path, monkeypatch, capsys) -> None:
     assert _out(repo, "tag", "--points-at", "HEAD") == ""
 
 
-def _push_trigger(text: str) -> tuple[list[str], list[str]]:
-    in_on = in_push = False
-    field: str | None = None
-    found: dict[str, list[str]] = {"branches": [], "paths": []}
-    for line in text.splitlines():
-        stripped = line.strip()
-        if not stripped or stripped.startswith("#"):
-            continue
-        indent = len(line) - len(line.lstrip(" "))
-        if indent == 0:
-            in_on = stripped == "on:"
-            in_push = False
-            field = None
-        elif in_on and indent == 2:
-            in_push = stripped == "push:"
-            field = None
-        elif in_push and indent == 4:
-            key, _, rest = stripped.partition(":")
-            if key in found:
-                rest = rest.strip()
-                if rest.startswith("[") and rest.endswith("]"):
-                    found[key].extend(v.strip().strip("'\"") for v in rest[1:-1].split(",") if v.strip())
-                    field = None
-                else:
-                    field = key
-            else:
-                field = None
-        elif in_push and field and stripped.startswith("- "):
-            found[field].append(stripped[2:].strip().strip("'\""))
-    return found["branches"], found["paths"]
+def _load_workflow(path: Path) -> dict:
+    doc = yaml.safe_load(path.read_text(encoding="utf-8"))
+    assert isinstance(doc, dict)
+    return doc
+
+
+def _workflow_on(doc: dict) -> dict:
+    on = doc["on"] if "on" in doc else doc.get(True)
+    assert isinstance(on, dict), "workflow missing 'on' mapping"
+    return on
 
 
 def _gh_path_matches(pattern: str, rel_path: str) -> bool:
@@ -205,26 +186,15 @@ def _gh_path_matches(pattern: str, rel_path: str) -> bool:
     return re.fullmatch("".join(parts), rel_path) is not None
 
 
-def _release_paths(text: str) -> list[str]:
-    paths: list[str] = []
-    collecting = False
-    for line in text.splitlines():
-        if line == "      paths: |":
-            collecting = True
-        elif collecting and line.startswith("        "):
-            paths.append(line.split()[0])
-        else:
-            collecting = False
-    return paths
-
-
 def test_every_plugin_with_agents_or_grok_plugin_triggers_its_release_path(repo: Path) -> None:
     workflows = REPO_ROOT / ".github" / "workflows"
-    autobump_text = (workflows / "autobump.yml").read_text()
-    ab_branches, ab_paths = _push_trigger(autobump_text)
-    assert "main" in ab_branches
-    guard_match = re.search(r'^\s*guard-plugins:\s*"([^"]*)"', autobump_text, re.M)
-    guarded = set(guard_match.group(1).split()) if guard_match else set()
+    ab_doc = _load_workflow(workflows / "autobump.yml")
+    ab_push = _workflow_on(ab_doc)["push"]
+    assert "main" in ab_push.get("branches", [])
+    ab_paths = ab_push.get("paths") or []
+    ab_with = ab_doc["jobs"]["autobump"].get("with") or {}
+    guarded = set(str(ab_with.get("guard-plugins", "")).split())
+    ab_excludes = str(ab_with.get("exclude-paths", "")).split()
 
     checked_plugins: set[str] = set()
     for plugin_dir in sorted((REPO_ROOT / "plugins").iterdir()):
@@ -246,19 +216,26 @@ def test_every_plugin_with_agents_or_grok_plugin_triggers_its_release_path(repo:
         if name in guarded:
             wf_path = workflows / f"{name}-release-tag.yml"
             assert wf_path.is_file(), f"guarded plugin {name} with agents/.grok-plugin lacks {wf_path.name}"
-            wf_text = wf_path.read_text()
-            branches, push_paths = _push_trigger(wf_text)
-            assert "main" in branches
+            wf_doc = _load_workflow(wf_path)
+            push = _workflow_on(wf_doc)["push"]
+            assert "main" in push.get("branches", [])
+            push_paths = push.get("paths") or []
             wf_rel = wf_path.relative_to(REPO_ROOT).as_posix()
             if push_paths:
                 for rel in [*tracked, wf_rel]:
                     assert any(_gh_path_matches(p, rel) for p in push_paths), f"{wf_path.name} push.paths omits {rel}"
-            gate_block = wf_text.split("  release:", 1)[0]
-            assert f"enable: {name}-release-hourly.yml" in gate_block
-            assert "[release]" not in gate_block.split("  gate:", 1)[1]
-            assert "contains(github.event.head_commit.message, '[release]')" in wf_text.split("  release:", 1)[1]
 
-            rel_paths = _release_paths(wf_text)
+            gate = wf_doc["jobs"]["gate"]
+            release = wf_doc["jobs"]["release"]
+            assert "[release]" not in str(gate.get("if", ""))
+            owed_steps = [s for s in gate["steps"] if s.get("uses") == "./.github/actions/release-owed"]
+            assert len(owed_steps) == 1
+            assert owed_steps[0]["with"]["release-workflow"] == wf_rel
+            assert owed_steps[0]["with"]["enable"] == f"{name}-release-hourly.yml"
+            assert "needs.gate.outputs.release == 'true'" in release["if"]
+            assert "[release]" in release["if"]
+
+            rel_paths = str(release["with"]["paths"]).split()
             assert rel_paths
             for rel in tracked:
                 _run(repo, "reset", "--hard", "v1.4.2")
@@ -269,13 +246,14 @@ def test_every_plugin_with_agents_or_grok_plugin_triggers_its_release_path(repo:
             assert release_tag.plan(repo, rel_paths).tag is None
         else:
             for rel in tracked:
-                assert any(_gh_path_matches(p, rel) for p in ab_paths), f"autobump.yml push.paths omits {rel}"
+                if ab_paths:
+                    assert any(_gh_path_matches(p, rel) for p in ab_paths), f"autobump.yml push.paths omits {rel}"
                 _run(repo, "reset", "--hard", "v1.4.2")
                 _commit_file(repo, rel, f"{name}: update {rel}")
-                assert plugin_autobump.tree_drift(repo, "v1.4.2", f"plugins/{name}", [], []), (
+                assert plugin_autobump.tree_drift(repo, "v1.4.2", f"plugins/{name}", ab_excludes, []), (
                     f"plugin_autobump excludes {rel}"
                 )
 
     assert {"codex", "long-running", "open-pr", "orca", "agent-browser-with-cookies"} <= checked_plugins
-    codex_ci = (workflows / "codex-ci.yml").read_text()
-    assert "release-owed:" not in codex_ci or "main" in _push_trigger(codex_ci)[0]
+    codex_ci = _load_workflow(workflows / "codex-ci.yml")
+    assert "release-owed" not in codex_ci["jobs"] or "main" in (_workflow_on(codex_ci).get("push") or {}).get("branches", [])
