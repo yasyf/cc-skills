@@ -333,7 +333,7 @@ class LivePollRebuildsThePage(unittest.TestCase):
             unmeasured["meta"]["status"] = "draft"
             unmeasured["live"].pop("source")
             self.publish(unmeasured)
-            B.evaluate(chrome, session, "(window.irLiveTick(),1)")
+            session = self.open_page(chrome, base)
             time.sleep(1.5)
             line = B.evaluate(chrome, session, "document.querySelector('#impactTeams .none').textContent")
             self.assertEqual(line, "No run or session counts were measured for this incident.")
