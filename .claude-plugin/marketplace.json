@@ -17,10 +17,10 @@
         "source": "git-subdir",
         "url": "https://github.com/yasyf/cc-skills",
         "path": "plugins/repo-bootstrap",
-        "ref": "repo-bootstrap--v0.61.90"
+        "ref": "repo-bootstrap--v0.61.91"
       },
       "description": "Bootstrap new projects and repos with base conventions plus opinionated Python, Go, and Swift layers (SPM package/CLI or Xcode app), each with opt-in docs/release features.",
-      "version": "0.61.90"
+      "version": "0.61.91"
     },
     {
       "name": "llm-prompts",
@@ -149,10 +149,10 @@
         "source": "git-subdir",
         "url": "https://github.com/yasyf/cc-skills",
         "path": "plugins/orca",
-        "ref": "orca--v0.1.111"
+        "ref": "orca--v0.1.112"
       },
       "description": "Launch Orca workers on a Sprite or a local worktree, reclaim what a settled Dispatch left behind, and diagnose a stuck lane, with a repository's values checked in once as .orca.json.",
-      "version": "0.1.111"
+      "version": "0.1.112"
     },
     {
       "name": "long-running",
