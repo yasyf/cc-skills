@@ -1,7 +1,7 @@
 name: codex release hourly
 
 # The hourly tick of codex-release-tag.yml, kept in its own workflow so it can be switched off while
-# nothing is owed: codex CI's release-owed job enables it on a push to main that owes a codex-ask
+# nothing is owed: codex-release-tag.yml's gate job enables it on a push to main that owes a codex-ask
 # release, and each run disables it again before it dispatches codex-release-tag.yml, whose gate
 # decides and tags. So a release comes within the hour of the merge that owes it, and an hour with
 # nothing owed runs no job. Disabling first means a merge that lands while this runs enables it

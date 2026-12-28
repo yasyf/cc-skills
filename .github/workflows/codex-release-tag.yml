@@ -4,8 +4,8 @@ name: codex release tag
 # version and dispatches codex-release.yml, which builds, signs and publishes it, so one release
 # carries every merge since the last. Three things start a run:
 #   - codex-release-hourly.yml, whose hourly run dispatches this one; it is enabled only while a
-#     release is owed (codex CI enables it on the push that owes one, and it disables itself as it
-#     dispatches), so an hour with nothing to release runs no job at all;
+#     release is owed (the gate job below enables it on a push to main that owes one, and it
+#     disables itself as it dispatches), so an hour with nothing to release runs no job at all;
 #   - a push to main whose head commit contains [release], to release that merge now;
 #   - Run workflow (workflow_dispatch) on main, to release now (dry_run: only say what it would tag).
 # The tag and its version come from release_tag.py, as before, which counts only commits that
@@ -13,6 +13,10 @@ name: codex release tag
 on:
   push:
     branches: [main]
+    paths:
+      - "plugins/codex/**"
+      - ".goreleaser.yaml"
+      - ".github/workflows/codex-release-tag.yml"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -26,14 +30,14 @@ permissions:
 
 jobs:
   # The gate decides on a tiny Linux runner, so a run with nothing to release starts no macOS job.
-  # A push asks only when its head commit's message contains [release]: give it as the squash
-  # subject (gh pr merge --squash --subject "<title> [release]") or in a commit message on the PR
-  # branch, which the squash body carries. A dispatch, by hand or by the hourly run, always asks.
+  # A normal push that owes a release enables codex-release-hourly.yml for the next hourly cut; a
+  # push whose head commit contains [release] (gh pr merge --squash --subject "<title> [release]")
+  # or a dispatch proceeds straight to the release job below.
   gate:
-    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[release]')
     runs-on: ubuntu-slim
     timeout-minutes: 2
     permissions:
+      actions: write
       contents: read
     outputs:
       release: ${{ steps.gate.outputs.release }}
@@ -48,11 +52,12 @@ jobs:
         uses: ./.github/actions/release-owed
         with:
           release-workflow: .github/workflows/codex-release-tag.yml
+          enable: codex-release-hourly.yml
           checkout: false
 
   release:
     needs: gate
-    if: needs.gate.outputs.release == 'true'
+    if: needs.gate.outputs.release == 'true' && (github.event_name != 'push' || contains(github.event.head_commit.message, '[release]'))
     # [release] and dispatched runs cut one release at a time, and a running one is never
     # cancelled: a newer run waits for it, then finds the commits it tagged already released.
     concurrency:
@@ -64,12 +69,8 @@ jobs:
       batched: true
       dry-run: ${{ inputs.dry_run || false }}
       paths: |
-        plugins/codex/*.go
-        plugins/codex/go.mod
-        plugins/codex/go.sum
-        plugins/codex/AGENTS.md
-        plugins/codex/lanes
-        plugins/codex/schemas
-        plugins/codex/.claude-plugin/plugin.json
+        plugins/codex
         .goreleaser.yaml
         :(exclude)plugins/codex/*_test.go
+        :(exclude)plugins/codex/capt-hook/hooks/tests
+        :(exclude)plugins/codex/.golangci.yml
