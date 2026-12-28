@@ -47,11 +47,27 @@ Input: the brief, the effort (`high` or `xhigh`), the repo's checkout, and eithe
    End with a short summary of what you changed and anything the session must decide.
    ```
 
-4. Start the agent detached, so it outlives you and its exit always reaches the session as one record. Use the exact `R` and `REPO` from step 3 so `prompt.md`, `agent.out`, and `exit.out` all stay in that one launch directory. `CCI_PARENT_SESSION` lets cci post the exit record for the session to `peer:<id>`, and `exit.out` keeps anything the post prints:
+4. Check the worktree's hooks, then start the agent detached, so it outlives you and its exit always reaches the session as one record. The CLI runs despite hook load errors, and `agent inspect` omits plugin hook errors, so the check also reads each plugin hook file `inspect` lists; it prints only `hook-errors=<n>` and stops the block before the agent starts on any error. Use the exact `R` and `REPO` from step 3 so `prompt.md`, `agent.out`, and `exit.out` all stay in that one launch directory. `CCI_PARENT_SESSION` lets cci post the exit record for the session to `peer:<id>`, and `exit.out` keeps anything the post prints:
 
    ```sh
    R="<run directory from step 3>"
    REPO="<repo from step 3>"
+   (cd "<worktree>" && agent inspect --json) > "$R/inspect.json" 2> "$R/inspect.err" || exit 1
+   python3 -I - "$R/inspect.json" <<'PY' || exit 1
+   import json, sys
+   from pathlib import Path
+   events = {"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionDenied", "Stop", "StopFailure", "StopCancelled", "Notification", "SubagentStart", "SubagentStop", "SubagentEnd", "PreCompact", "PostCompact", "SessionEnd"}
+   fields = {"type", "command", "args", "url", "timeout", "failClosed", "onFailure", "env"}
+   report = json.loads(Path(sys.argv[1]).read_text())
+   errors = len(report["hookLoadErrors"] or [])
+   for entry in report["hooks"]:
+       if entry["event"] == "(plugin)":
+           for event, groups in json.loads(Path(entry["target"]).read_text())["hooks"].items():
+               for handler in (h for group in groups for h in group["hooks"]):
+                   errors += event not in events or not handler.keys() <= fields or handler["type"] not in {"command", "http"}
+   print(f"hook-errors={errors}")
+   sys.exit(errors > 0)
+   PY
    nohup zsh -c '
      agent --prompt-file "$0/prompt.md" -m gemini-4-neon --reasoning-effort "$1" --always-approve --cwd "$2" > "$0/agent.out" 2>&1
      code=$?; kind=done; [ $code -eq 0 ] || kind=blocked
@@ -60,7 +76,7 @@ Input: the brief, the effort (`high` or `xhigh`), the repo's checkout, and eithe
    echo $!
    ```
 
-5. Return one line: `pid=<pid> repo=<repo> branch=<branch> worktree=<worktree> lane=<lane> out=<run directory>/agent.out`.
+5. When step 4 stops before `nohup`, start nothing and return one line: `blocked <hook-errors=<n>, or launch check failed> repo=<repo> branch=<branch> worktree=<worktree>`. Otherwise return one line: `pid=<pid> repo=<repo> branch=<branch> worktree=<worktree> lane=<lane> out=<run directory>/agent.out`.
 
 ## mode: land
 

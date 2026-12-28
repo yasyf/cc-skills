@@ -19,6 +19,10 @@ import json, os, re, subprocess, sys, time
 from pathlib import Path
 
 args = sys.argv[1:]
+if args == ["inspect", "--json"]:
+    Path(os.environ["FAKE_INSPECT_CWD"]).write_text(os.getcwd())
+    print(Path(os.environ["FAKE_INSPECT"]).read_text())
+    sys.exit(0)
 prompt_file = args[args.index("--prompt-file") + 1]
 cwd = args[args.index("--cwd") + 1]
 effort = args[args.index("--reasoning-effort") + 1]
@@ -160,11 +164,24 @@ class CursorLocalLauncherTests(unittest.TestCase):
             "HOME": str(self.home),
             "PATH": f"{self.fake_bin}:{os.environ['PATH']}",
             "FAKE_CCI_LOG_DIR": str(self.cci_log_dir),
+            "FAKE_INSPECT": str(self.root / "inspect.json"),
+            "FAKE_INSPECT_CWD": str(self.root / "inspect-cwd"),
         }
+        self.write_inspect(None, [])
 
         blocks = extract_sh_blocks(DOC.read_text())
         self.assertEqual(len(blocks), 2, "cursor-local.md should have step 3 setup and step 4 launch sh blocks")
         self.setup_block, self.launch_block = blocks
+
+    def write_inspect(self, load_errors: list[str] | None, plugin_hooks: list[dict]) -> None:
+        hooks = []
+        for i, plugin in enumerate(plugin_hooks):
+            path = self.root / f"plugin-{i}/hooks/hooks.json"
+            path.parent.mkdir(parents=True)
+            path.write_text(json.dumps({"hooks": plugin}))
+            hooks.append({"event": "(plugin)", "hookType": "file", "target": str(path), "source": {"plugin": f"synthetic-{i}"}, "matcher": None})
+        report = {"hookLoadErrors": load_errors, "hooks": [{"event": "PreToolUse", "hookType": "command", "target": "true", "source": "user", "matcher": None}, *hooks]}
+        (self.root / "inspect.json").write_text(json.dumps(report))
 
     def run_setup(self, worktree: Path, branch: str) -> tuple[Path, str]:
         script = (
@@ -196,7 +213,10 @@ class CursorLocalLauncherTests(unittest.TestCase):
             .replace('"<branch>"', json.dumps(branch))
         )
         out = subprocess.check_output(["bash", "-euo", "pipefail", "-c", script], env=self.env, text=True)
-        return int(out.strip())
+        check, pid = out.strip().splitlines()
+        self.assertEqual(check, "hook-errors=0")
+        self.assertEqual((self.root / "inspect-cwd").read_text(), str(Path(worktree).resolve()))
+        return int(pid)
 
     def wait_for_cci_records(self, count: int, timeout: float = 10.0) -> list[dict]:
         deadline = time.monotonic() + timeout
@@ -439,6 +459,55 @@ class CursorLocalLauncherTests(unittest.TestCase):
         out = (run_dir / "agent.out").read_text().splitlines()
         self.assertEqual(out[0], f"ANSWER {ask_seq + 1} answer operator>{lane} ^{ask_seq} Take option 1.")
         self.assertEqual(out[1], f"RESULT tag=asker cwd={wt} effort=high prompt={run_dir / 'prompt.md'}")
+
+    def test_plugin_hook_errors_stop_launch_before_agent_starts(self) -> None:
+        branch = "fix/hooks"
+        wt, _ = init_repo(self.root / "repos/epsilon", branch=branch, remote_url="https://github.com/example/epsilon.git")
+        run_dir, repo = self.run_setup(wt, branch)
+        (run_dir / "prompt.md").write_text(json.dumps({"tag": "never"}) + "\n")
+        self.write_inspect(None, [
+            {"SessionStart": [{"hooks": [{"type": "command", "command": "synthetic-start", "async": True}]}]},
+            {
+                "PostToolUse": [{"matcher": "*", "hooks": [{"type": "http", "url": "http://127.0.0.1:9/synthetic", "headers": {"X-Synthetic": "secret-value"}}]}],
+                "Setup": [{"hooks": [{"type": "command", "command": "synthetic-setup"}]}],
+                "PreToolUse": [{"hooks": [{"type": "command", "command": "synthetic-guard", "timeout": 5}]}],
+            },
+        ])
+
+        with self.assertRaises(subprocess.CalledProcessError) as caught:
+            self.start_launch(run_dir, repo, "high", wt, "sess-h", branch)
+
+        self.assertEqual(caught.exception.output.strip(), "hook-errors=3")
+        self.assertNotIn("secret-value", caught.exception.output)
+        self.assertNotIn("synthetic", caught.exception.output)
+        self.assertFalse((run_dir / "agent.out").exists())
+        self.assertFalse((run_dir / "exit.out").exists())
+        self.assertEqual(list(self.cci_log_dir.glob("*.json")), [])
+
+    def test_inspect_hook_load_errors_stop_launch(self) -> None:
+        branch = "fix/inspect"
+        wt, _ = init_repo(self.root / "repos/zeta", branch=branch, remote_url="https://github.com/example/zeta.git")
+        run_dir, repo = self.run_setup(wt, branch)
+        self.write_inspect(["synthetic load error one", "synthetic load error two"], [])
+
+        with self.assertRaises(subprocess.CalledProcessError) as caught:
+            self.start_launch(run_dir, repo, "high", wt, "sess-i", branch)
+
+        self.assertEqual(caught.exception.output.strip(), "hook-errors=2")
+        self.assertFalse((run_dir / "agent.out").exists())
+
+    def test_clean_plugin_hooks_launch(self) -> None:
+        branch = "fix/clean"
+        wt, head = init_repo(self.root / "repos/eta", branch=branch, remote_url="https://github.com/example/eta.git")
+        run_dir, repo = self.run_setup(wt, branch)
+        (run_dir / "prompt.md").write_text(json.dumps({"tag": "clean"}) + "\n")
+        self.write_inspect(None, [{"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "synthetic-guard", "timeout": 30, "failClosed": True}]}]}])
+
+        self.start_launch(run_dir, repo, "high", wt, "sess-k", branch)
+
+        (record,) = self.wait_for_cci_records(1)
+        self.assertEqual(record["kind"], "done")
+        self.assertEqual(parse_exit_record(record["text"])["head"], head)
 
     def test_doc_removes_branch_only_path_and_routes_land_via_out(self) -> None:
         text = DOC.read_text()
