@@ -3,36 +3,36 @@
   "schema": 1,
   "name": "codex-ask",
   "kind": "release-binary",
-  "version": {"static": "1.16.13"},
+  "version": {"static": "1.16.14"},
   "platforms": {
     "macos-aarch64": {
-      "size": 1206474,
+      "size": 1206479,
       "hash": "sha256",
-      "digest": "63e764fc39483fd30642761ea05697de40e9812d9e5c3489e91a951bb5720c69",
+      "digest": "8aca28db89a49bb5743493376ddbb5fec5598f5ed301ba210dea149a2aafabc8",
       "format": "tar.gz",
       "path": "codex-ask",
       "providers": [
-        {"type": "github-release", "repo": "yasyf/cc-skills", "tag": "v1.16.13", "name": "codex-ask_1.16.13_darwin_arm64.tar.gz"}
+        {"type": "github-release", "repo": "yasyf/cc-skills", "tag": "v1.16.14", "name": "codex-ask_1.16.14_darwin_arm64.tar.gz"}
       ]
     },
     "macos-x86_64": {
-      "size": 1331623,
+      "size": 1331619,
       "hash": "sha256",
-      "digest": "07df4590e90d16a8379fe900159bd2407b2527c9dae43426579bf8689cbb5879",
+      "digest": "aa722024dd0731910a8f15ff90fc46509b6d380e328711bf0c8418085905a595",
       "format": "tar.gz",
       "path": "codex-ask",
       "providers": [
-        {"type": "github-release", "repo": "yasyf/cc-skills", "tag": "v1.16.13", "name": "codex-ask_1.16.13_darwin_amd64.tar.gz"}
+        {"type": "github-release", "repo": "yasyf/cc-skills", "tag": "v1.16.14", "name": "codex-ask_1.16.14_darwin_amd64.tar.gz"}
       ]
     },
     "linux-x86_64": {
       "size": 1318543,
       "hash": "sha256",
-      "digest": "3f920a0a22c27c0119082e3df7860ce6f8fc748c3d1f9a91fc898708d2984680",
+      "digest": "4260d1d78525f48691717890920222fa0efd79b36ac591e2322d10bed10b9233",
       "format": "tar.gz",
       "path": "codex-ask",
       "providers": [
-        {"type": "github-release", "repo": "yasyf/cc-skills", "tag": "v1.16.13", "name": "codex-ask_1.16.13_linux_amd64.tar.gz"}
+        {"type": "github-release", "repo": "yasyf/cc-skills", "tag": "v1.16.14", "name": "codex-ask_1.16.14_linux_amd64.tar.gz"}
       ]
     }
   }
