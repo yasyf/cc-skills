@@ -1,6 +1,6 @@
 {
   "name": "live-dashboard",
-  "version": "0.5.17",
+  "version": "0.5.18",
   "description": "A live dashboard assembled per task from typed components: PRs waiting for review, stack landing previews, Slack test-thread feeds, latency percentiles, design gates, Datadog monitors, cci lanes, and local components, plus Cursor Canvas snapshots and Cloud Agent App hosting.",
   "author": {
     "name": "Yasyf Mohamedali"

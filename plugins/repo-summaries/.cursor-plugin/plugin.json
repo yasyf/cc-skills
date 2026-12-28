@@ -1,6 +1,6 @@
 {
   "name": "repo-summaries",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Maintain a summaries sidecar in any repo — a committed read-side module plus a config-driven daily refresh skill that summarizes real commit and release data into one-line suffixes.",
   "author": {
     "name": "Yasyf Mohamedali"

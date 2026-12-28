@@ -1,6 +1,6 @@
 {
   "name": "gen-image",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Generate project images — mascot logos, README banners (dark/light), social cards, illustrations — via the OpenAI Images API with local under-1MiB compression.",
   "author": {
     "name": "Yasyf Mohamedali"

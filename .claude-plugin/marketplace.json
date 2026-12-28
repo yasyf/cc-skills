@@ -17,10 +17,10 @@
         "source": "git-subdir",
         "url": "https://github.com/yasyf/cc-skills",
         "path": "plugins/repo-bootstrap",
-        "ref": "repo-bootstrap--v0.61.91"
+        "ref": "repo-bootstrap--v0.61.92"
       },
       "description": "Bootstrap new projects and repos with base conventions plus opinionated Python, Go, and Swift layers (SPM package/CLI or Xcode app), each with opt-in docs/release features.",
-      "version": "0.61.91"
+      "version": "0.61.92"
     },
     {
       "name": "llm-prompts",
@@ -28,10 +28,10 @@
         "source": "git-subdir",
         "url": "https://github.com/yasyf/cc-skills",
         "path": "plugins/llm-prompts",
-        "ref": "llm-prompts--v0.1.4"
+        "ref": "llm-prompts--v0.1.5"
       },
       "description": "Guidance for writing effective LLM prompts and agent instructions, with current per-provider model notes.",
-      "version": "0.1.4"
+      "version": "0.1.5"
     },
     {
       "name": "writing-docs",
@@ -39,10 +39,10 @@
         "source": "git-subdir",
         "url": "https://github.com/yasyf/cc-skills",
         "path": "plugins/writing-docs",
-        "ref": "writing-docs--v0.7.9"
+        "ref": "writing-docs--v0.7.10"
       },
       "description": "Apply Diataxis modes, a technical-builder voice, the canonical README skeleton (one live install path, install-to-quickstart coherence, no internals), and a slop-cop prose-lint pass when writing project documentation, READMEs, tutorials, how-tos, or reference.",
-      "version": "0.7.9"
+      "version": "0.7.10"
     },
     {
       "name": "gen-image",
@@ -50,10 +50,10 @@
         "source": "git-subdir",
         "url": "https://github.com/yasyf/cc-skills",
         "path": "plugins/gen-image",
-        "ref": "gen-image--v0.1.3"
+        "ref": "gen-image--v0.1.4"
       },
       "description": "Generate project images — mascot logos, README banners (dark/light), social cards, illustrations — via the OpenAI Images API with local under-1MiB compression.",
-      "version": "0.1.3"
+      "version": "0.1.4"
     },
     {
       "name": "gh-profile",
@@ -61,10 +61,10 @@
         "source": "git-subdir",
         "url": "https://github.com/yasyf/cc-skills",
         "path": "plugins/gh-profile",
-        "ref": "gh-profile--v0.3.7"
+        "ref": "gh-profile--v0.3.8"
       },
       "description": "Create or refresh a fancy GitHub profile README from your real repos and activity — AI banner, snake animation, cron Actions, and a daily Claude refresh that summarizes recent commits and releases.",
-      "version": "0.3.7"
+      "version": "0.3.8"
     },
     {
       "name": "repo-summaries",
@@ -72,10 +72,10 @@
         "source": "git-subdir",
         "url": "https://github.com/yasyf/cc-skills",
         "path": "plugins/repo-summaries",
-        "ref": "repo-summaries--v0.1.2"
+        "ref": "repo-summaries--v0.1.3"
       },
       "description": "Maintain a Claude-written summaries sidecar in any repo — a committed read-side module plus a config-driven daily refresh skill that summarizes real commit and release data into one-line suffixes.",
-      "version": "0.1.2"
+      "version": "0.1.3"
     },
     {
       "name": "cli-demo",
@@ -83,10 +83,10 @@
         "source": "git-subdir",
         "url": "https://github.com/yasyf/cc-skills",
         "path": "plugins/cli-demo",
-        "ref": "cli-demo--v0.1.4"
+        "ref": "cli-demo--v0.1.5"
       },
       "description": "Generate animated SVG terminal demos of a CLI with evp — write a .tape, render it (native on Linux x86_64, Docker elsewhere), inspect keyframes, and refine in a loop.",
-      "version": "0.1.4"
+      "version": "0.1.5"
     },
     {
       "name": "agent-browser-with-cookies",
@@ -94,10 +94,10 @@
         "source": "git-subdir",
         "url": "https://github.com/yasyf/cc-skills",
         "path": "plugins/agent-browser-with-cookies",
-        "ref": "agent-browser-with-cookies--v0.12.12"
+        "ref": "agent-browser-with-cookies--v0.12.13"
       },
       "description": "Run authenticated agent-browser sessions by reusing your local browser login — cookies for one or more hosts behind one Touch ID tap (cookiesync CLI), through one ab entry point: Browserbase cloud when its key resolves, local stealth browser otherwise. macOS.",
-      "version": "0.12.12"
+      "version": "0.12.13"
     },
     {
       "name": "show",
@@ -105,10 +105,10 @@
         "source": "git-subdir",
         "url": "https://github.com/yasyf/cc-skills",
         "path": "plugins/show",
-        "ref": "show--v0.2.8"
+        "ref": "show--v0.2.9"
       },
       "description": "Choose the right surface before delivering to the human — prose, AskUserQuestion, a cc-ui page, a static Artifact page, or a live cc-present board.",
-      "version": "0.2.8"
+      "version": "0.2.9"
     },
     {
       "name": "demo",
@@ -116,10 +116,10 @@
         "source": "git-subdir",
         "url": "https://github.com/yasyf/cc-skills",
         "path": "plugins/demo",
-        "ref": "demo--v0.1.3"
+        "ref": "demo--v0.1.4"
       },
       "description": "Record a demo video when watching a change shows its reviewer more than the diff can, attach it where the repo keeps recordings without holding the PR, and keep one live cc-ui demo page per project with its video, a path to try it, an architecture diagram, and its PRs as cards.",
-      "version": "0.1.3"
+      "version": "0.1.4"
     },
     {
       "name": "design-doc",
@@ -127,10 +127,10 @@
         "source": "git-subdir",
         "url": "https://github.com/yasyf/cc-skills",
         "path": "plugins/design-doc",
-        "ref": "design-doc--v0.18.11"
+        "ref": "design-doc--v0.18.12"
       },
       "description": "Run an assumptions-first architecture design — stable-ID registers, decision-by-question rounds, adversarial review, spikes — and ship it as an interactive HTML doc that opens on a summary deck that runs as one argument, draws its system card with Mermaid under a pan-and-zoom that survives the deck, cites entries by readable handles in parentheses, opens every numbers table on its claim, previews every cited source line from GitHub on hover, twins every entry with plain English, hosts declared interactive components and self-laying-out compare figures, links every decision and open item to the pull requests that land it with live GitHub state, replays the interview, and answers questions from the whole document with grounded follow-ups in a collapsed Ask bar and an inline Cmd-K palette behind a deployed key, plus a PDF printed from the same page, written as a humble proposal.",
-      "version": "0.18.11"
+      "version": "0.18.12"
     },
     {
       "name": "incident-retro",
@@ -138,10 +138,10 @@
         "source": "git-subdir",
         "url": "https://github.com/yasyf/cc-skills",
         "path": "plugins/incident-retro",
-        "ref": "incident-retro--v0.7.55"
+        "ref": "incident-retro--v0.7.56"
       },
       "description": "Write incident retrospectives as an interactive HTML page rendered from one canonical retro.json: outage windows and time-to-detect/mitigate/resolve tiles derived from timestamps, a swimlane timeline with Slack quotes, root and contributing causes with evidence, action items with live GitHub state, committed Datadog notebook and monitor snapshots drawn in the page, reader comments, and an in-page assistant; imports Google Docs postmortems.",
-      "version": "0.7.55"
+      "version": "0.7.56"
     },
     {
       "name": "orca",
@@ -149,10 +149,10 @@
         "source": "git-subdir",
         "url": "https://github.com/yasyf/cc-skills",
         "path": "plugins/orca",
-        "ref": "orca--v0.1.113"
+        "ref": "orca--v0.1.114"
       },
       "description": "Launch Orca workers on a Sprite or a local worktree, reclaim what a settled Dispatch left behind, and diagnose a stuck lane, with a repository's values checked in once as .orca.json.",
-      "version": "0.1.113"
+      "version": "0.1.114"
     },
     {
       "name": "long-running",
@@ -171,10 +171,10 @@
         "source": "git-subdir",
         "url": "https://github.com/yasyf/cc-skills",
         "path": "plugins/live-dashboard",
-        "ref": "live-dashboard--v0.5.17"
+        "ref": "live-dashboard--v0.5.18"
       },
       "description": "A live dashboard assembled per task from typed components: PRs waiting for review, stack landing previews, Slack test-thread feeds, latency percentiles, design gates, Datadog monitors, cci lanes, and local components written for the job at hand, served on a stable port with a scheduler that caches, backs off, and drops secret-shaped payloads.",
-      "version": "0.5.17"
+      "version": "0.5.18"
     },
     {
       "name": "open-pr",
@@ -182,10 +182,10 @@
         "source": "git-subdir",
         "url": "https://github.com/yasyf/cc-skills",
         "path": "plugins/open-pr",
-        "ref": "open-pr--v0.6.29"
+        "ref": "open-pr--v0.6.30"
       },
       "description": "Open a PR in the repo's own voice — guidelines and template from ccx, house style scouted from recent human-authored merged PRs, an OSS politeness and standards pass, shipped via ccx vcs ship, and a background watcher that clears mechanical CI and bot failures.",
-      "version": "0.6.29"
+      "version": "0.6.30"
     },
     {
       "name": "plans",
