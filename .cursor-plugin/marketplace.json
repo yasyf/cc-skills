@@ -17,13 +17,13 @@
       "name": "codex",
       "source": "plugins/codex",
       "description": "Get a second opinion from OpenAI Codex CLI on hard debugging, analysis, or architecture problems, or generate images with its $imagegen skill. Notes Cursor native cross-model subagents when codex CLI is unavailable.",
-      "version": "1.16.14"
+      "version": "1.16.15"
     },
     {
       "name": "repo-bootstrap",
       "source": "plugins/repo-bootstrap",
       "description": "Bootstrap new projects and repos with base conventions plus opinionated Python, Go, and Swift layers (SPM package/CLI or Xcode app), each with opt-in docs/release features.",
-      "version": "0.61.88"
+      "version": "0.61.89"
     },
     {
       "name": "llm-prompts",
@@ -65,7 +65,7 @@
       "name": "agent-browser-with-cookies",
       "source": "plugins/agent-browser-with-cookies",
       "description": "Run authenticated agent-browser sessions by reusing your local browser login — cookies for one or more hosts behind one Touch ID tap (cookiesync CLI), through one ab entry point: Browserbase cloud when its key resolves, local stealth browser otherwise. macOS.",
-      "version": "0.12.11"
+      "version": "0.12.12"
     },
     {
       "name": "show",
@@ -95,7 +95,7 @@
       "name": "orca",
       "source": "plugins/orca",
       "description": "Launch Orca workers on a Sprite or a local worktree, reclaim what a settled Dispatch left behind, and diagnose a stuck lane, with a repository's values checked in once as .orca.json.",
-      "version": "0.1.110"
+      "version": "0.1.111"
     },
     {
       "name": "long-running",
@@ -113,7 +113,7 @@
       "name": "open-pr",
       "source": "plugins/open-pr",
       "description": "Open a PR in the repo's own voice — guidelines and template from ccx, house style scouted from recent human-authored merged PRs, OSS politeness and standards pass, shipped via ccx vcs ship (or ManagePullRequest + cursor-subscriptions on Cursor Cloud Agents).",
-      "version": "0.6.28"
+      "version": "0.6.29"
     },
     {
       "name": "plans",

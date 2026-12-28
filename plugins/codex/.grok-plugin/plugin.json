@@ -1,0 +1,10 @@
+{
+  "name": "codex",
+  "description": "Get a second opinion from OpenAI's Codex CLI via codex-ask for code/diff review, security review/audit, bug diagnosis, repetitive bounded sweeps, recon, or $imagegen image generation.",
+  "author": {
+    "name": "Yasyf Mohamedali"
+  },
+  "repository": "https://github.com/yasyf/cc-skills",
+  "license": "MIT",
+  "hooks": "./.grok-plugin/hooks.json"
+}

@@ -22,10 +22,10 @@
         "source": "git-subdir",
         "url": "https://github.com/yasyf/cc-skills",
         "path": "plugins/repo-bootstrap",
-        "ref": "repo-bootstrap--v0.61.88"
+        "ref": "repo-bootstrap--v0.61.89"
       },
       "description": "Bootstrap new projects and repos with base conventions plus opinionated Python, Go, and Swift layers (SPM package/CLI or Xcode app), each with opt-in docs/release features.",
-      "version": "0.61.88"
+      "version": "0.61.89"
     },
     {
       "name": "llm-prompts",
@@ -99,10 +99,10 @@
         "source": "git-subdir",
         "url": "https://github.com/yasyf/cc-skills",
         "path": "plugins/agent-browser-with-cookies",
-        "ref": "agent-browser-with-cookies--v0.12.11"
+        "ref": "agent-browser-with-cookies--v0.12.12"
       },
       "description": "Run authenticated agent-browser sessions by reusing your local browser login — cookies for one or more hosts behind one Touch ID tap (cookiesync CLI), through one ab entry point: Browserbase cloud when its key resolves, local stealth browser otherwise. macOS.",
-      "version": "0.12.11"
+      "version": "0.12.12"
     },
     {
       "name": "show",
@@ -154,10 +154,10 @@
         "source": "git-subdir",
         "url": "https://github.com/yasyf/cc-skills",
         "path": "plugins/orca",
-        "ref": "orca--v0.1.110"
+        "ref": "orca--v0.1.111"
       },
       "description": "Launch Orca workers on a Sprite or a local worktree, reclaim what a settled Dispatch left behind, and diagnose a stuck lane, with a repository's values checked in once as .orca.json.",
-      "version": "0.1.110"
+      "version": "0.1.111"
     },
     {
       "name": "long-running",
@@ -187,10 +187,10 @@
         "source": "git-subdir",
         "url": "https://github.com/yasyf/cc-skills",
         "path": "plugins/open-pr",
-        "ref": "open-pr--v0.6.28"
+        "ref": "open-pr--v0.6.29"
       },
       "description": "Open a PR in the repo's own voice — guidelines and template from ccx, house style scouted from recent human-authored merged PRs, an OSS politeness and standards pass, shipped via ccx vcs ship, and a background watcher that clears mechanical CI and bot failures.",
-      "version": "0.6.28"
+      "version": "0.6.29"
     },
     {
       "name": "plans",

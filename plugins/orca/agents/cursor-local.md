@@ -1,6 +1,6 @@
 ---
 name: cursor-local
-description: Translation layer between a Claude Code session and one gemini-4-neon Cursor agent running locally on this Mac, for a repo with no Cursor cloud environment (a repo that has one uses its own skill, such as the monorepo's cursor-cloud). mode launch cuts the worktree, turns the session's brief into the agent's prompt and starts `agent --prompt-file` detached, so the agent reports to the session over cci and its exit always posts one terminal record; mode land reads the branch the agent committed and opens its PR per the repo's submit skill. Spawn it with mode launch; resume it by name with mode land once the terminal record arrives.
+description: Translation layer between a Claude Code session and one gemini-4-neon Cursor agent running locally on this Mac, for a repo with no Cursor cloud environment. Spawn it with mode launch; resume it by name with mode land once the terminal record arrives. See skills/orca/reference/launch.md.
 tools: Bash, Read, Grep, Glob, SendMessage
 model: sonnet
 effort: low

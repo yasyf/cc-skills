@@ -46,6 +46,7 @@ prove a worker stopped. Keep raw receipts when input was accepted but the
 outcome is unknown. Do not replay prepare/attach, type into a remote terminal,
 or substitute a local launch. The `orca-doctor` agent assumes local terminals
 and worktrees; it is not the remote default's diagnostic path.
+For `orca-doctor`: Pass a lane name, terminal handle, dispatch id (ctx_…), or Orca Run id, plus the lane's brief path when you have it. The agent reads the lane's launch attempt, its terminals and screen, its Run mail, its worktree, and machine load, then returns a fixed-shape report naming the lane's state and one next step for the orchestrator.
 
 A host running Orca's managed server installs no agent hook, so `agentWait`
 stays unset for its workers and `worker-read` falls back to the terminal with
