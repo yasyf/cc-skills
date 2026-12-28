@@ -95,7 +95,7 @@
       "name": "orca",
       "source": "plugins/orca",
       "description": "Launch Orca workers on a Sprite or a local worktree, reclaim what a settled Dispatch left behind, and diagnose a stuck lane, with a repository's values checked in once as .orca.json.",
-      "version": "0.1.110"
+      "version": "0.1.111"
     },
     {
       "name": "long-running",
@@ -113,7 +113,7 @@
       "name": "open-pr",
       "source": "plugins/open-pr",
       "description": "Open a PR in the repo's own voice — guidelines and template from ccx, house style scouted from recent human-authored merged PRs, OSS politeness and standards pass, shipped via ccx vcs ship (or ManagePullRequest + cursor-subscriptions on Cursor Cloud Agents).",
-      "version": "0.6.28"
+      "version": "0.6.29"
     },
     {
       "name": "plans",
