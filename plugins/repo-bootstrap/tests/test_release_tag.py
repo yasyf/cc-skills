@@ -5,20 +5,28 @@ plus release dispatch."""
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import pytest
+import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = REPO_ROOT / ".github" / "scripts" / "release_tag.py"
+AUTOBUMP_SCRIPT = REPO_ROOT / ".github" / "scripts" / "plugin_autobump.py"
 
 _spec = importlib.util.spec_from_file_location("release_tag", SCRIPT)
 release_tag = importlib.util.module_from_spec(_spec)
 sys.modules[_spec.name] = release_tag
 _spec.loader.exec_module(release_tag)
+
+_ab_spec = importlib.util.spec_from_file_location("plugin_autobump_for_release_tag", AUTOBUMP_SCRIPT)
+plugin_autobump = importlib.util.module_from_spec(_ab_spec)
+sys.modules[_ab_spec.name] = plugin_autobump
+_ab_spec.loader.exec_module(plugin_autobump)
 
 
 def _run(repo: Path, *args: str) -> None:
@@ -144,3 +152,72 @@ def test_dry_run_tags_nothing(repo: Path, monkeypatch, capsys) -> None:
     assert release_tag.main() == 0
     assert "would tag v1.4.3" in capsys.readouterr().out
     assert _out(repo, "tag", "--points-at", "HEAD") == ""
+
+
+def _workflow(path: Path) -> tuple[dict, dict]:
+    doc = yaml.safe_load(path.read_text(encoding="utf-8"))
+    return doc["on"] if "on" in doc else doc[True], doc["jobs"]
+
+
+def test_every_plugin_with_agents_or_grok_plugin_triggers_its_release_path(repo: Path) -> None:
+    workflows = REPO_ROOT / ".github" / "workflows"
+    ab_on, ab_jobs = _workflow(workflows / "autobump.yml")
+    ab_push = ab_on["push"]
+    assert "main" in ab_push.get("branches", [])
+    ab_paths = ab_push.get("paths") or []
+    ab_with = ab_jobs["autobump"].get("with") or {}
+    guarded = set(str(ab_with.get("guard-plugins", "")).split())
+    ab_excludes = str(ab_with.get("exclude-paths", "")).split()
+
+    checked = 0
+    for plugin_dir in sorted((REPO_ROOT / "plugins").iterdir()):
+        manifest = plugin_dir / ".claude-plugin" / "plugin.json"
+        if not manifest.is_file():
+            continue
+        tracked = [
+            f.relative_to(REPO_ROOT).as_posix()
+            for sub in ("agents", ".grok-plugin")
+            if (plugin_dir / sub).is_dir()
+            for f in sorted((plugin_dir / sub).rglob("*"))
+            if f.is_file()
+        ]
+        if not tracked:
+            continue
+        name = json.loads(manifest.read_text())["name"]
+        checked += 1
+
+        if name in guarded:
+            wf_path = workflows / f"{name}-release-tag.yml"
+            wf_on, wf_jobs = _workflow(wf_path)
+            push = wf_on["push"]
+            assert "main" in push.get("branches", [])
+            push_paths = push.get("paths") or []
+            wf_rel = wf_path.relative_to(REPO_ROOT).as_posix()
+            if push_paths:
+                for rel in [*tracked, wf_rel]:
+                    assert any(PurePosixPath(rel).full_match(p) for p in push_paths), f"{wf_path.name} push.paths omits {rel}"
+
+            gate, release = wf_jobs["gate"], wf_jobs["release"]
+            assert "[release]" not in str(gate.get("if", ""))
+            (owed,) = [s for s in gate["steps"] if s.get("uses") == "./.github/actions/release-owed"]
+            assert owed["with"]["release-workflow"] == wf_rel
+            assert owed["with"]["enable"] == f"{name}-release-hourly.yml"
+            assert "needs.gate.outputs.release == 'true'" in release["if"]
+            assert "[release]" in release["if"]
+
+            rel_paths = str(release["with"]["paths"]).split()
+            for rel in tracked:
+                _run(repo, "reset", "--hard", "v1.4.2")
+                _commit_file(repo, rel, f"{name}: update {rel}")
+                assert release_tag.plan(repo, rel_paths).tag == "v1.4.3", f"{wf_path.name} paths omit {rel}"
+        else:
+            for rel in tracked:
+                if ab_paths:
+                    assert any(PurePosixPath(rel).full_match(p) for p in ab_paths), f"autobump.yml push.paths omits {rel}"
+                _run(repo, "reset", "--hard", "v1.4.2")
+                _commit_file(repo, rel, f"{name}: update {rel}")
+                assert plugin_autobump.tree_drift(repo, "v1.4.2", f"plugins/{name}", ab_excludes, []), (
+                    f"plugin_autobump excludes {rel}"
+                )
+
+    assert checked > 0
