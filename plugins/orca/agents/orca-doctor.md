@@ -1,6 +1,6 @@
 ---
 name: orca-doctor
-description: Read-only diagnosis of one stuck Orca lane. Pass a lane name, terminal handle, dispatch id (ctx_…), or Orca Run id, plus the lane's brief path when you have it. The agent reads the lane's launch attempt, its terminals and screen, its Run mail, its worktree, and machine load, then returns a fixed-shape report naming the lane's state and one next step for the orchestrator. It never fixes, sends, or stops anything. Spawn it when a lane is silent for 10 minutes or a launch has produced no terminal after 3 minutes.
+description: Read-only diagnosis of one stuck Orca lane. It never fixes, sends, or stops anything. Spawn it when a lane is silent for 10 minutes or a launch has produced no terminal after 3 minutes. See skills/orca/reference/dispatch.md.
 tools: Bash, Read, Grep
 model: sonnet
 effort: low

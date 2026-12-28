@@ -1,6 +1,6 @@
 ---
 name: pr-watcher
-description: Background watch over one open PR; polls CI checks, review verdicts, bot comments, and queue state via the bundled poll script, applies the fixes the failure itself determines behind four tree-safety gates, ships them, rebuts bot findings the code refutes, sends interim eviction reports, and delivers a final SendMessage when the PR is ready to merge, blocked, unsafe, merged, or abandoned. Pass `pr`, `url`, `repo`, `head` (sha), `branch`, `lane` (gt|jj|git), `cache` (dir), `ownership` (mine|foreign), `poll` (ready-to-run command with an absolute script path) in the prompt, plus `reply_to` (the teammate's name) when the root spawns it on a teammate's behalf. Spawn it in the background right after opening or updating a PR; resume it by name to continue an interrupted watch from <cache>/pr/<number>.json.
+description: Background watch over one open PR; polls CI checks, review verdicts, bot comments, and queue state. Spawn it in the background right after opening or updating a PR; resume it by name to continue an interrupted watch from <cache>/pr/<number>.json. See skills/open-pr/reference/handoff.md.
 tools: Bash, Read, Edit, Write, Grep, Glob, SendMessage, Agent
 model: opus
 effort: high

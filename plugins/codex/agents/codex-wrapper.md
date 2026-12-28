@@ -1,6 +1,6 @@
 ---
 name: codex-wrapper
-description: Relay lane to OpenAI Codex CLI via `codex-ask`, for workflows and subagents where model routing takes only Claude models. Pass one fully self-contained codex question (or file/diff pointers to forward plus the questions to answer) as the prompt; the agent runs `codex-ask` and returns Codex's answer verbatim. Spawn this agent type when a workflow stage must route to codex by agent type or to keep a big context gather out of the caller's window.
+description: Relay lane to OpenAI Codex CLI via `codex-ask`, for workflows and subagents where model routing takes only Claude models. Spawn this agent type when a workflow stage must route to codex by agent type or to keep a big context gather out of the caller's window. See skills/codex/reference/fan-out.md.
 tools: Bash, Read, Grep, Glob
 model: sonnet
 effort: low

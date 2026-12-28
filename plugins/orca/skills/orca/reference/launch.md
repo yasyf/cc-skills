@@ -41,6 +41,7 @@ Never run its steps inline. A session that started before this plugin shipped th
 subagent has no such type in its agent list, and a named spawn of it silently runs
 a generic agent instead, so that session spawns a Sonnet `general-purpose` agent told
 to follow this plugin's `agents/cursor-local.md` as its system prompt.
+Use `orca:cursor-local` only when a repo has no Cursor cloud environment (a repo that has one uses its own skill, such as the monorepo's cursor-cloud). In `orca:cursor-local`, mode launch cuts the worktree, turns the session's brief into the agent's prompt and starts `agent --prompt-file` detached, so the agent reports to the session over cci and its exit always posts one terminal record; mode land reads the branch the agent committed and opens its PR per the repo's submit skill.
 Claude and Codex lanes, and test workers, default to an unused preinstalled remote agents
 workspace for the configured provider (`boat` by default, from `.orca.json` `provider` or `provider:` in the cc-remote config; `sprites` and `namespace` remain available). The launcher claims it exclusively, refreshes the requested ref
 shallowly, prepares the agent, and attaches the native Task in one invocation.

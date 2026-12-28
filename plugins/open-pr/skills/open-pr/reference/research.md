@@ -34,6 +34,8 @@ Agent(subagent_type: "open-pr:pr-style-scout",
       prompt: "repo: <owner/name>\ncache: <dir>\nviewer: <gh login>")
 ```
 
+Pass a plain prompt with `repo: <owner/name>`, `cache: <dir>`, `viewer: <gh login>`. It writes the style card at <cache>/style.md, returning a four-line pointer — the PR bodies stay in this agent's context, never the caller's.
+
 The scout samples recent merged human PRs (filtering bots, AI-written PRs, and the viewer's own on foreign repos) and writes `<cache>/style.md` with per-axis confidence. Title grammar and body structure hold at any sample size; treat review tone and prose register at `confidence: low` as hints alongside the PR template and guidelines. See [reference/style-cache.md](style-cache.md).
 
 ## Calibrate the voice (optional)

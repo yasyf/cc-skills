@@ -10,7 +10,11 @@ on:
     paths:
       - "plugins/repo-bootstrap/**"
       - "plugins/*/skills/*/SKILL.md"
+      - "plugins/codex/agents/*.md"
+      - "plugins/open-pr/agents/*.md"
+      - "plugins/orca/agents/*.md"
       - "plugin/guides/**"
+      - ".github/scripts/check_agent_descriptions.py"
       - ".github/workflows/repo-bootstrap-ci.yml"
   workflow_dispatch:
 
@@ -33,3 +37,5 @@ jobs:
       - uses: astral-sh/setup-uv@v8.2.0
       - name: pytest
         run: uv run --project plugins/repo-bootstrap pytest plugins/repo-bootstrap/tests -q -m "not xcode"
+      - name: agent description byte bounds
+        run: uv run .github/scripts/check_agent_descriptions.py
