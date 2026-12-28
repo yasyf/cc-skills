@@ -15,7 +15,7 @@ from pathlib import Path
 DOC = Path(__file__).resolve().parents[1] / "agents/cursor-local.md"
 
 FAKE_AGENT = """#!/usr/bin/env python3
-import json, os, sys, time
+import json, os, re, subprocess, sys, time
 from pathlib import Path
 
 args = sys.argv[1:]
@@ -34,6 +34,12 @@ if "release" in meta:
             print("timeout waiting for release", file=sys.stderr)
             sys.exit(99)
         time.sleep(0.02)
+if "ask" in meta:
+    asked = subprocess.run(["sh", "-c", meta["ask"]], capture_output=True, text=True, check=True).stdout
+    seq = re.search(r"^#(\\d+)$", asked, re.M).group(1)
+    Path(meta["asked"]).write_text(seq)
+    answer = subprocess.run(["sh", "-c", meta["wait"].replace("<seq>", seq)], capture_output=True, text=True, check=True).stdout
+    print(f"ANSWER {answer.strip()}", flush=True)
 
 print(f"RESULT tag={meta['tag']} cwd={cwd} effort={effort} prompt={prompt_file}", flush=True)
 print(f"STDERR tag={meta['tag']}", file=sys.stderr, flush=True)
@@ -41,21 +47,46 @@ sys.exit(int(meta.get("exit_code", 0)))
 """
 
 FAKE_CCI = """#!/usr/bin/env python3
-import json, os, sys, time
+import fcntl, json, os, sys
 from pathlib import Path
 
 log_dir = Path(os.environ["FAKE_CCI_LOG_DIR"])
-log_dir.mkdir(parents=True, exist_ok=True)
-print(f"cci-posted kind={sys.argv[sys.argv.index('--kind') + 1]} body={sys.argv[-1]}", flush=True)
-print(f"cci-stderr kind={sys.argv[sys.argv.index('--kind') + 1]}", file=sys.stderr, flush=True)
-record = {
-    "argv": sys.argv[1:],
-    "parent_session": os.environ.get("CCI_PARENT_SESSION"),
-}
-stem = f"{time.time_ns()}-{os.getpid()}"
-tmp = log_dir / f"{stem}.tmp"
-tmp.write_text(json.dumps(record))
-os.replace(tmp, log_dir / f"{stem}.json")
+args = sys.argv[1:]
+
+
+def opt(name):
+    return args[args.index(name) + 1] if name in args else None
+
+
+with open(log_dir / "lock", "w") as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    records = [json.loads(p.read_text()) for p in sorted(log_dir.glob("*.json"))]
+    if args[0] == "tail":
+        since = int(opt("--since").lstrip("#"))
+        for r in records:
+            if opt("--to") in r["to"] and r["seq"] > since:
+                re_mark = f" ^{r['re']}" if r["re"] else ""
+                print(f"{r['seq']} {r['kind']} {r['lane']}>{','.join(r['to'])}{re_mark} {r['text']}")
+        sys.exit(0)
+    seq = len(records) + 1
+    re_seq = int(opt("--re")) if "--re" in args else None
+    to = [opt("--to")] if "--to" in args else [r["lane"] for r in records if r["seq"] == re_seq]
+    print(f"cci-posted kind={opt('--kind')} body={args[-1]}", flush=True)
+    print(f"#{seq}", flush=True)
+    print(f"cci-stderr kind={opt('--kind')}", file=sys.stderr, flush=True)
+    record = {
+        "seq": seq,
+        "argv": args,
+        "parent_session": os.environ.get("CCI_PARENT_SESSION"),
+        "kind": opt("--kind"),
+        "lane": opt("--lane"),
+        "to": to,
+        "re": re_seq,
+        "text": args[-1],
+    }
+    tmp = log_dir / f"{seq:06d}.tmp"
+    tmp.write_text(json.dumps(record))
+    os.replace(tmp, log_dir / f"{seq:06d}.json")
 """
 
 
@@ -120,6 +151,7 @@ class CursorLocalLauncherTests(unittest.TestCase):
 
         make_executable(self.fake_bin / "agent", FAKE_AGENT)
         make_executable(self.fake_bin / "cci", FAKE_CCI)
+        make_executable(self.fake_bin / "sleep", "#!/bin/sh\nexec /bin/sleep 0.5\n")
         if shutil.which("zsh") is None:
             make_executable(self.fake_bin / "zsh", "#!/bin/sh\nexec /bin/sh \"$@\"\n")
 
@@ -142,6 +174,7 @@ class CursorLocalLauncherTests(unittest.TestCase):
         )
         out = subprocess.check_output(["bash", "-euo", "pipefail", "-c", script], env=self.env, text=True)
         parsed = dict(line.split("=", 1) for line in out.strip().splitlines())
+        self.lane = parsed["LANE"]
         return Path(parsed["R"]), parsed["REPO"]
 
     def start_launch(
@@ -274,6 +307,7 @@ class CursorLocalLauncherTests(unittest.TestCase):
             (run_a / "exit.out").read_text().splitlines(),
             [
                 f"cci-posted kind=done body={a['body']}",
+                f"#{a['rec']['seq']}",
                 "cci-stderr kind=done",
             ],
         )
@@ -281,6 +315,7 @@ class CursorLocalLauncherTests(unittest.TestCase):
             (run_b / "exit.out").read_text().splitlines(),
             [
                 f"cci-posted kind=blocked body={b['body']}",
+                f"#{b['rec']['seq']}",
                 "cci-stderr kind=blocked",
             ],
         )
@@ -368,6 +403,42 @@ class CursorLocalLauncherTests(unittest.TestCase):
         self.assertEqual(repo_long, "file-backed")
         self.assertTrue(run_long.is_dir())
         self.assertLessEqual(len(run_long.name), 130)
+
+    def test_ask_then_reply_continues_the_same_run(self) -> None:
+        branch = "fix/asks"
+        wt, _ = init_repo(self.root / "repos/delta", branch=branch, remote_url="https://github.com/example/delta.git")
+        run_dir, repo = self.run_setup(wt, branch)
+        lane = self.lane
+        self.assertRegex(lane, r"^cursor-local-r[a-z0-9]{8}$")
+
+        text = DOC.read_text()
+        ask = re.search(r"^\s*(cci post --lane <lane> --kind ask .*)$", text, re.M).group(1)
+        wait = re.search(r"^\s*(for i in .*)$", text, re.M).group(1)
+        fill = {"<lane>": lane, "<id>": "sess-q", "<question>": "Which scope?"}
+        for key, value in fill.items():
+            ask = ask.replace(key, value)
+            wait = wait.replace(key, value)
+
+        asked = self.root / "asked"
+        meta = {"tag": "asker", "ask": ask, "wait": wait, "asked": str(asked)}
+        (run_dir / "prompt.md").write_text(json.dumps(meta) + "\nAsk, then continue.\n")
+        self.start_launch(run_dir, repo, "high", wt, "sess-q", branch)
+        self.wait_for_file(asked)
+        ask_seq = int(asked.read_text())
+
+        self.assertEqual([r["kind"] for r in self.wait_for_cci_records(1)], ["ask"])
+        subprocess.run(["cci", "post", "--lane", "operator", "--kind", "answer", "--re", str(ask_seq), "Take option 1."], env=self.env, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        records = self.wait_for_cci_records(3)
+
+        self.assertEqual([(r["kind"], r["lane"], r["to"]) for r in records], [
+            ("ask", lane, ["peer:sess-q"]),
+            ("answer", "operator", [lane]),
+            ("done", "cursor-local", ["peer:sess-q"]),
+        ])
+        self.assertEqual(parse_exit_record(records[2]["text"])["exit"], "0")
+        out = (run_dir / "agent.out").read_text().splitlines()
+        self.assertEqual(out[0], f"ANSWER {ask_seq + 1} answer operator>{lane} ^{ask_seq} Take option 1.")
+        self.assertEqual(out[1], f"RESULT tag=asker cwd={wt} effort=high prompt={run_dir / 'prompt.md'}")
 
     def test_doc_removes_branch_only_path_and_routes_land_via_out(self) -> None:
         text = DOC.read_text()
