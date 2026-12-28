@@ -1,6 +1,6 @@
 ---
 name: refresh
-description: Headless refresh of a Claude-maintained summaries sidecar in a consumer repo — read the repo's summaries config (.github/summaries.config.json), gather raw material per group via the config's recipes, rewrite the sidecar whole with reuse-before-rewrite, then run the config's render command so the consumer's lines pick up the one-line summaries. Use when running inside a consumer repo's scheduled Claude workflow or when asked to refresh a summaries sidecar; consumer skills (e.g. /gh-profile:refresh) wrap this with repo-specific steps.
+description: Headless refresh of a Claude-maintained summaries sidecar in a consumer repo. Use when running inside a consumer repo's scheduled Claude workflow or when asked to refresh a summaries sidecar; consumer skills (e.g. /gh-profile:refresh) wrap this with repo-specific steps.
 allowed-tools: Bash(gh:*, git:*, python3:*, date:*), Read, Write, Edit, Glob, Grep
 ---
 

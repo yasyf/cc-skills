@@ -1,11 +1,13 @@
 ---
 name: codex
-description: Invoke OpenAI Codex CLI via `codex-ask` when a cross-model perspective or tool pays off — code/diff reviews, security reviews/audits, bug diagnosis, second opinions, parallel bounded sweeps (N-unit migrations, test conversions, mechanical refactors), hosted `$imagegen` asset generation, or disposable throwaway scripts. Runs inline in the caller's context (safe from main sessions, subagents, and workflows); workflow stages routing by agent type spawn `codex:codex-wrapper` or `codex:codex-wrapper-async`.
+description: Invoke OpenAI Codex CLI via `codex-ask` when a cross-model perspective or tool pays off — code/diff reviews, security reviews/audits, bug diagnosis, second opinions, bounded sweeps (N-unit migrations, test conversions, mechanical refactors), `$imagegen` asset generation, or throwaway scripts.
 allowed-tools: Bash(cat:*, codex:*, codex-ask:*, echo:*, ls:*, ${CLAUDE_SKILL_DIR}/../../bin/codex-ask:*), Read, Grep, Glob
 effort: medium
 ---
 
 # Codex CLI
+
+Runs inline in the caller's context (safe from main sessions, subagents, and workflows); workflow stages routing by agent type spawn `codex:codex-wrapper` or `codex:codex-wrapper-async`.
 
 Run OpenAI Codex CLI through `codex-ask`, the executable this plugin ships. Invoke it by plugin-root path — `"${CLAUDE_SKILL_DIR}/../../bin/codex-ask"` — so a brew-installed binary on `PATH` cannot shadow the plugin's symlink.
 

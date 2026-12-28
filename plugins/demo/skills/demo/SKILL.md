@@ -1,6 +1,6 @@
 ---
 name: demo
-description: Decide whether a short demo video would show a pull request's reviewer something its diff and example cannot, and when it would, record it once the PR is open and attach it where the repo keeps recordings, never holding the PR open or unmerged for it; and keep one live cc-ui demo page per project, with its latest video, a path to try it, an architecture diagram, and a card for each of its PRs, current as those PRs land. Use when writing a PR body for a change with visible behavior (a screen, a command and its output, a request and its response, a job's effect), after opening or merging such a PR, when a feature or tool spanning several PRs first becomes usable or gains a PR, and when the user asks for a demo, a video, a walkthrough, or how to try something.
+description: Decide if a demo video shows a reviewer what the diff cannot, record it, and keep a cc-ui demo page per project. Use when writing a PR body for a change with visible behavior, after opening or merging such a PR, or when the user asks for a demo, a video, a walkthrough, or how to try something.
 allowed-tools: Bash, Read, Write, Edit, Skill
 ---
 # Demo: show the change working
@@ -13,6 +13,8 @@ open it, get it reviewed and merge it on the usual schedule, and add the demo
 whenever it is ready, before or after the merge.
 
 ## When a video earns its place
+
+Use when writing a PR body for a change with visible behavior (a screen, a command and its output, a request and its response, a job's effect).
 
 Whether to film is the author's call. A video earns its place when the change
 is behavior that unfolds over time or across steps, such as an interaction,

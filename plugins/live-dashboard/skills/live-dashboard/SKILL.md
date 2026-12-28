@@ -1,6 +1,6 @@
 ---
 name: live-dashboard
-description: Assemble, serve, and keep live a dashboard built for the task at hand from typed components - PRs waiting for review, stack landing previews, Slack test threads with the bot's response times, latency percentiles, design-doc gates, Datadog monitors, cci lanes - plus local components written for this one job. Use when a drive, release, live test, incident, sweep, or review needs a page the owner can watch, or when the owner asks for a dashboard, a status page, or "show me where this stands".
+description: Assemble, serve, and keep live a dashboard built for the task at hand from typed components. Use when a drive, release, live test, incident, sweep, or review needs a page the owner can watch, or when the owner asks for a dashboard, a status page, or "show me where this stands".
 ---
 
 # Live dashboard

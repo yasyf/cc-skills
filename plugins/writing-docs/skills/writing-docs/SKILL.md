@@ -1,9 +1,11 @@
 ---
 name: writing-docs
-description: Use when writing or revising project documentation of any kind — a README, docs-site landing page, tutorial, quickstart, how-to guide, reference page, API doc, cheat sheet, examples catalog, limitations or FAQ page, or changelog — and when consolidating, auditing, or rebuilding a whole docs set. Applies the Diataxis framework (one mode per page), a technical-builder voice, runnable code-sample rules, the conversion skeleton for READMEs and landing pages, standalone-README design, consolidation by rewriting, mechanical honesty gates that test docs claims against the real package, findability rules, delegated-prose work orders, ship discipline, and a triaged slop-cop prose-lint pass. Triggers on "write/rewrite/improve the docs", "write a README", "consolidate/merge the docs", "audit the docs", "write a tutorial", "document this", "getting-started page", "write a cheat sheet", "build an examples catalog", or any natural-language documentation task.
+description: Use when writing or revising project documentation — a README, tutorial, quickstart, how-to guide, reference page, API doc, cheat sheet, or changelog — and when consolidating, auditing, or rebuilding a docs set. Triggers on "write/rewrite/improve the docs", "write a README", "document this".
 ---
 
 # Writing Docs
+
+Use when writing or revising project documentation of any kind — a README, docs-site landing page, tutorial, quickstart, how-to guide, reference page, API doc, cheat sheet, examples catalog, limitations or FAQ page, or changelog — and when consolidating, auditing, or rebuilding a whole docs set. Triggers on "write/rewrite/improve the docs", "write a README", "consolidate/merge the docs", "audit the docs", "write a tutorial", "document this", "getting-started page", "write a cheat sheet", "build an examples catalog", or any natural-language documentation task.
 
 Documentation serves four distinct reader needs, and the largest source of bad docs is letting those modes bleed together. The second largest is publishing claims nobody executed: every documented symbol, snippet, and sample output is verified against the real package before it ships (see Honesty gates below). A wrong doc is worse than a missing one, because readers trust and act on it.
 

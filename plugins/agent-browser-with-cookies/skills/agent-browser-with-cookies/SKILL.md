@@ -1,11 +1,13 @@
 ---
 name: agent-browser-with-cookies
-description: Run AUTHENTICATED agent-browser automation against one or more sites by reusing your existing local browser login — stream those sites' cookies straight out of the local browser store (one Touch ID tap via the `cookiesync` CLI and its resident daemon) into a fresh agent-browser session, then do the task. Use when a browser task needs you to be logged in (dashboards, gated pages, account settings, an app that calls a separate API host, "do X on <site> as me", "use my session/cookies") and the user is already signed in via their desktop browser. macOS; authorized local use on the user's own machine.
+description: Run AUTHENTICATED agent-browser automation by reusing your local browser login. Use when a browser task needs you to be logged in (dashboards, gated pages, account settings, an app that calls a separate API host, "do X on <site> as me", "use my session/cookies") and the user is already signed in.
 allowed-tools: Bash(cookiesync:*), Bash(bash:*), Bash(open:*), Bash(brew install:*), Read
 effort: medium
 ---
 
 # agent-browser-with-cookies
+
+macOS; authorized local use on the user's own machine.
 
 Authenticated browser automation without re-logging-in or disturbing the user's
 running browser. This skill pulls the cookies for one or more sites out of the local

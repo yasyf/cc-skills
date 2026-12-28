@@ -1,6 +1,6 @@
 ---
 name: orca
-description: Launch and supervise Orca workers through the canonical remote prepare-and-attach entrypoint (boat by default, or Sprites/namespace via config), with an explicit local route for Opus roots and the rare Fable assignment for the most sensitive work, and reclaim what a settled Dispatch left behind. Use for worker dispatch, native Run messaging, remote diagnosis, ending a done lane, or source return.
+description: Launch and supervise Orca workers through the remote prepare-and-attach entrypoint, with a local route for Opus roots and the Fable assignment, and reclaim what a settled Dispatch left behind. Use for worker dispatch, native Run messaging, remote diagnosis, ending a done lane, or source return.
 ---
 
 # Orca workers

@@ -1,6 +1,6 @@
 ---
 name: llm-prompts
-description: Research-backed, provider-agnostic guidance for writing LLM prompts and agent instructions — positive framing, XML structure, contrastive examples, outcome-first agentic contracts, effort-first tuning, and provider knobs. Use when writing or revising a system prompt, agent or tool instructions, a tool description, or few-shot examples; or when the user asks to improve a prompt.
+description: Research-backed, provider-agnostic guidance for writing LLM prompts and agent instructions — positive framing, XML structure. Use when writing or revising a system prompt, agent or tool instructions, a tool description, or few-shot examples; or when the user asks to improve a prompt.
 ---
 
 # Writing LLM Prompts

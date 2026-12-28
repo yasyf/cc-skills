@@ -1,6 +1,6 @@
 ---
 name: show
-description: Choose the right surface before delivering anything to the human — plain prose, `AskUserQuestion` or `AskQuestion`, a cc-ui page, a static Artifact page or Cursor Canvas (`WriteCanvas`), a live cc-present board, or a demo of a change — and present instead of dumping walls of text. Use when about to deliver findings, a review, a report, a comparison, a plan, or a set of options; when the user says "show me", "present this", or "which one"; or at any moment the response is about to exceed a screen of structured text.
+description: Choose the right surface before delivering to the human. Use when about to deliver findings, a review, a report, a comparison, a plan, or a set of options; when the user says "show me", "present this", or "which one"; or at any moment the response is about to exceed a screen of structured text.
 ---
 
 # Show: pick the surface before you deliver

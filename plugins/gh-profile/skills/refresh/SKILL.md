@@ -1,6 +1,6 @@
 ---
 name: refresh
-description: Headless refresh for a gh-profile-managed profile repo — rewrite the summaries sidecar (.github/profile-summaries.json) from real commit and release data so the activity and shipped sections carry one-line summaries, re-render the marker sections, refresh prose when activity warrants it, and push one commit. Use when running inside the profile repo's scheduled Claude workflow (profile-claude-refresh.yml) or when asked to refresh profile summaries.
+description: Headless refresh for a gh-profile-managed profile repo — rewrite the summaries sidecar, re-render the marker sections, and push one commit. Use when running inside the profile repo's scheduled Claude workflow (profile-claude-refresh.yml) or when asked to refresh profile summaries.
 allowed-tools: Bash(gh:*, git:*, python3:*, date:*), Read, Write, Edit, Glob, Grep
 ---
 
