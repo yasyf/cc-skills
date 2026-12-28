@@ -1,6 +1,6 @@
 ---
 name: plans
-description: The shape of a plan written in plan mode, and how to respond when a code review re-enters plan mode or a user asks questions about a plan. Use before writing or revising any plan, before ExitPlanMode, when the user sends review-shaped feedback and re-enters plan mode, or when the user answers a plan with questions instead of approval.
+description: The shape of a plan written in plan mode. Use before writing or revising any plan, before ExitPlanMode, when the user sends review-shaped feedback and re-enters plan mode, or when the user answers a plan with questions instead of approval.
 ---
 
 # Plans

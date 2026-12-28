@@ -1,6 +1,6 @@
 ---
 name: gen-image
-description: Generate project images — mascot logos, README banners (dark/light variants), GitHub social-preview cards, and arbitrary illustrations — via the OpenAI Images API, compressed locally to under 1 MiB. Use when asked to generate a logo, mascot, banner, hero image, social card, brand images, or any illustration for a repo, docs site, or profile; also invoked by repo-bootstrap and gh-profile for their image phases.
+description: Generate project images via the OpenAI Images API, compressed to under 1 MiB. Use when asked to generate a logo, mascot, banner, hero image, social card, brand images, or any illustration for a repo, docs site, or profile; also invoked by repo-bootstrap and gh-profile for their image phases.
 ---
 
 # Generate Project Images
@@ -42,72 +42,13 @@ Every subcommand takes the same three API options:
 | `--quality` | `low`, `medium`, `high`, `xhigh`, `max`, `auto` | `high` |
 | `--complexity` | `low`, `medium`, `high` — planning before rendering, separate from quality | omitted: the model's default (`high` on Sunburst) |
 
-### `generate` — raw primitive (any prompt, any valid size)
-
-```bash
-$GENIMAGE generate --prompt "..." --size 1536x1024 \
-  [--transparent] [--edit-from IMG] [--model M] \
-  [--quality low|medium|high|xhigh|max|auto] [--complexity low|medium|high] --out PATH
-```
-
-- Generations endpoint by default; `--edit-from IMG` switches to the edits
-  endpoint with `IMG` as the input image — use it to keep a character or
-  palette consistent across related images.
-- `--transparent` asks the chosen model for a transparent background, on
-  either endpoint. Pair it with a `.png` or `.webp` `--out`; JPEG has no alpha
-  channel, so `.jpg` is refused.
-- `--size` takes the recommended 1024x1024, 1536x1024, or 1024x1536, or a
-  custom `WxH`: both edges multiples of 16, each edge at most 3840, aspect
-  ratio between 1:3 and 3:1, and 655,360 to 8,294,400 total pixels, so
-  1536x864 and 3840x2160 both pass. The script rejects a size that breaks a
-  rule and names the rule, before any API call.
-- `--out` extension picks the encoding: `.png` is written as returned;
-  `.webp`/`.jpg` are re-encoded under 1 MiB, and a transparent `.webp` keeps
-  its alpha channel.
-
-### `logo` — mascot preset
-
-```bash
-$GENIMAGE logo --name PROJECT --concept "robot pup" --out assets/logo.png
-```
-
-Square 1024x1024 transparent mascot, quantized to a 256-color PNG under 1 MiB.
-Pick a concept that puns on the project's name or purpose (a crab for a fleet
-tool, an octopus for an orchestrator).
-
-### `banner` — README banner preset
-
-```bash
-$GENIMAGE banner --name PROJECT --tagline "..." \
-  [--logo assets/logo.png] [--variant dark|light|both] [--height 512] \
-  [--quality low|medium|high|xhigh|max|auto] --out-dir assets
-```
-
-Renders a 1536x1024 source per variant, center-crops the middle
-1536x`height` band, writes WEBP under 1 MiB:
-
-| `--variant` | Files written | Look |
-|---|---|---|
-| `dark` (default) | `banner-dark.webp` | near-#0d1117 background, white type |
-| `light` | `banner-light.webp` | near-#ffffff background, dark type |
-| `both` | both files | pair in a `<picture>` block via `prefers-color-scheme` |
-
-With `--logo`, composition goes through the edits endpoint so the banner's
-mascot matches the logo; without it, the banner gets a generic flat motif.
-
-### `brand` — full pipeline (logo + banner + social card)
-
-```bash
-$GENIMAGE brand --name PROJECT --tagline "..." --concept "robot pup" --out-dir docs/assets
-```
-
-Writes exactly three files into `--out-dir`: `logo.png` (transparent mascot),
-`readme-banner.webp` (1536x512), and `social-preview.jpg` (1536x768 — GitHub's
-social-preview upload accepts only PNG/JPG/GIF under 1 MB). The mascot is
-generated first, then a banner source is composed from it via the edits
-endpoint so the character matches, then center-cropped twice. On re-runs,
-`--from-logo` reuses the existing `logo.png` (re-encoding it in place if over
-1 MiB) and regenerates only banner + social card — `--concept` not needed.
+| To | Run | Read first |
+| --- | --- | --- |
+| Render any prompt or size | `$GENIMAGE generate` | [subcommands.md](reference/subcommands.md#generate--raw-primitive-any-prompt-any-valid-size) when you set `--size`, `--transparent`, `--edit-from` or `--out` |
+| Make a mascot logo | `$GENIMAGE logo` | [subcommands.md](reference/subcommands.md#logo--mascot-preset) when you pick its concept |
+| Make a README banner | `$GENIMAGE banner` | [subcommands.md](reference/subcommands.md#banner--readme-banner-preset) when you set `--variant`, `--height` or `--logo` |
+| Make logo, banner and social card | `$GENIMAGE brand` | [subcommands.md](reference/subcommands.md#brand--full-pipeline-logo--banner--social-card) when you need its output files or re-run with `--from-logo` |
+| Fix a failed run or off-spec image | the same command | [troubleshooting.md](reference/troubleshooting.md) when a command exits non-zero or an image misses its spec |
 
 **Exit criteria:** the command exited 0 and printed every output path.
 
@@ -148,28 +89,3 @@ code. Exact invocations and the files that come back:
 
 These filenames are a contract — callers reference them in READMEs and verify
 steps. Never rename the outputs.
-
-## Common issues
-
-**`ERROR: OPENAI_API_KEY is not set`**: walk the key chain in step 1; the
-script intentionally never prompts.
-
-**`Images API returned 4xx`**: 401 — bad or expired key; 400 mentioning size,
-quality, complexity, or background — the chosen `--model` lacks that option;
-drop the flag or use the default model; 429 — the env key
-may be billing-capped; prefer the 1Password key over a stale env var.
-
-**`quantized logo is N bytes, still >= 1 MiB`**: the mascot came out
-photographic or noisy — regenerate with "flat illustration, bold clean shapes"
-wording in the concept.
-
-**`could not encode ... under 1 MiB`**: same cause for banners — regenerate
-with a flatter, less textured prompt. A large custom `--size` such as
-3840x2160 can exceed 1 MiB as WEBP even at the lowest quality; regenerate at a
-smaller `--size`, or write a `.png` `--out`, which skips re-encoding.
-
-**Wrong text in the image**: quote the exact name/tagline strings in the
-prompt and regenerate; text accuracy varies per generation.
-
-**`uv: command not found`**: install uv (https://docs.astral.sh/uv/) — the
-script declares its own dependencies inline, so uv is the only prerequisite.
