@@ -47,7 +47,7 @@ Input: the brief, the effort (`high` or `xhigh`), the repo's checkout, and eithe
    End with a short summary of what you changed and anything the session must decide.
    ```
 
-4. Check the worktree's hooks, then start the agent detached, so it outlives you and its exit always reaches the session as one record. The CLI runs despite hook load errors, and `agent inspect` omits plugin hook errors (and omits `hookLoadErrors` when clean), so the check runs default `agent inspect --json` first, validates the report fail-closed, and reads each resolved plugin hook file `inspect` lists; it prints only `hook-errors=<n>` and stops the block before the agent starts on any error. It exempts one error, printed as `exempt=orca-agent-status-async`: unsupported `async` on Orca's agent-status `user_prompt_submit` hook, only when that hook is the sole `user_prompt_submit` entry `inspect` lists, its command references both `ORCA_AGENT_HOOK_PORT` and `ORCA_AGENT_HOOK_TOKEN`, and exactly one load error matches `hook settings:user_prompt_submit[<g>].hooks[<h>] in <path>: field 'async' is not supported, so the hook runs without it`. Clean configs launch with no override. Only when default inspect has errors and the check proves that `~/.cursor/hooks.json` holds exclusively the eight known flat Orca `cursor-hook.sh` status entries (`beforeSubmitPrompt`, `stop`, `preToolUse`, `postToolUse`, `postToolUseFailure`, `beforeShellExecution`, `beforeMCPExecution`, `afterAgentResponse`), no project `.cursor/hooks.json` exists, no enabled Cursor hook is loaded, and re-running `agent inspect --json` with `GROK_CURSOR_HOOKS_ENABLED=false` removes exactly the eight known `~/.cursor/hooks.json` load error messages while keeping every enabled hook unchanged and leaving zero remaining errors, may `GROK_CURSOR_HOOKS_ENABLED=false` apply to that launch (printed as `override=cursor-hooks-disabled`). Use the exact `R` and `REPO` from step 3 so `prompt.md`, `agent.out`, and `exit.out` all stay in that one launch directory. `CCI_PARENT_SESSION` lets cci post the exit record for the session to `peer:<id>`, and `exit.out` keeps anything the post prints:
+4. Check the worktree's hooks, then start the agent detached, so it outlives you and its exit always reaches the session as one record. The CLI runs despite hook load errors, and `agent inspect` omits plugin hook errors (and omits `hookLoadErrors` when clean), so the check runs default `agent inspect --json` first, validates the report fail-closed, and reads each plugin's hooks where `inspect` lists them: the resolved hook file, or for hooks declared inline the manifest the CLI reads, the first of `plugin.json`, `.grok-plugin/plugin.json`, `.claude-plugin/plugin.json` and `.cursor-plugin/plugin.json`; it prints only `hook-errors=<n>` and stops the block before the agent starts on any error. It exempts one error, printed as `exempt=orca-agent-status-async`: unsupported `async` on Orca's agent-status `user_prompt_submit` hook, only when exactly one load error matches `hook settings:user_prompt_submit[<g>].hooks[<h>] in <path>: field 'async' is not supported, so the hook runs without it`, the handler at that index of `<path>`'s `UserPromptSubmit` sets `async` and is a command that references both `ORCA_AGENT_HOOK_PORT` and `ORCA_AGENT_HOOK_TOKEN`, and `inspect` lists that command as a `user_prompt_submit` hook. Clean configs launch with no override. Only when default inspect has errors and the check proves that `~/.cursor/hooks.json` holds exclusively the eight known flat Orca `cursor-hook.sh` status entries (`beforeSubmitPrompt`, `stop`, `preToolUse`, `postToolUse`, `postToolUseFailure`, `beforeShellExecution`, `beforeMCPExecution`, `afterAgentResponse`), no project `.cursor/hooks.json` exists, no enabled Cursor hook is loaded, and re-running `agent inspect --json` with `GROK_CURSOR_HOOKS_ENABLED=false` removes exactly the eight known `~/.cursor/hooks.json` load error messages while keeping every enabled hook unchanged and leaving zero remaining errors, may `GROK_CURSOR_HOOKS_ENABLED=false` apply to that launch (printed as `override=cursor-hooks-disabled`). Use the exact `R` and `REPO` from step 3 so `prompt.md`, `agent.out`, and `exit.out` all stay in that one launch directory. `CCI_PARENT_SESSION` lets cci post the exit record for the session to `peer:<id>`, and `exit.out` keeps anything the post prints:
 
    ```sh
    R="<run directory from step 3>"
@@ -61,7 +61,16 @@ Input: the brief, the effort (`high` or `xhigh`), the repo's checkout, and eithe
    fields = {"type", "command", "args", "url", "timeout", "failClosed", "onFailure", "env"}
    orca_cursor_events = {"beforeSubmitPrompt", "stop", "preToolUse", "postToolUse", "postToolUseFailure", "beforeShellExecution", "beforeMCPExecution", "afterAgentResponse"}
    orca_cursor_labels = ("user_prompt_submit[0]", "pre_tool_use[0]", "pre_tool_use[1]", "pre_tool_use[2]", "post_tool_use[0]", "post_tool_use_failure[0]", "stop[0]", "stop[1]")
-   async_pat = re.compile(r"hook settings:user_prompt_submit\[\d+\]\.hooks\[\d+\] in (?:(?!: )[^\r\n])+: field 'async' is not supported, so the hook runs without it")
+   manifests = ("plugin.json", ".grok-plugin/plugin.json", ".claude-plugin/plugin.json", ".cursor-plugin/plugin.json")
+   async_pat = re.compile(r"hook settings:user_prompt_submit\[(\d+)\]\.hooks\[(\d+)\] in ((?:(?!: )[^\r\n])+): field 'async' is not supported, so the hook runs without it")
+   def orca_status_async(error, hooks):
+       group, index, settings = async_pat.fullmatch(error).groups()
+       try:
+           handler = json.loads(Path(settings).read_text())["hooks"]["UserPromptSubmit"][int(group)]["hooks"][int(index)]
+           command = handler["command"]
+       except (OSError, ValueError, LookupError, TypeError):
+           return False
+       return handler.get("type") == "command" and handler.get("async") is True and isinstance(command, str) and all(m in command for m in ("ORCA_AGENT_HOOK_PORT", "ORCA_AGENT_HOOK_TOKEN")) and any(h["event"] == "user_prompt_submit" and h["hookType"] == "command" and h["target"] == command for h in hooks)
    def evaluate(path):
        try:
            report = json.loads(path.read_text())
@@ -75,18 +84,20 @@ Input: the brief, the effort (`high` or `xhigh`), the repo's checkout, and eithe
        hooks = report["hooks"]
        if not all(isinstance(h, dict) and isinstance(h.get("event"), str) and isinstance(h.get("hookType"), str) and isinstance(h.get("target"), str) and ("disabled" not in h or isinstance(h["disabled"], bool)) for h in hooks):
            sys.exit(1)
-       prompt_hooks = [h for h in hooks if h["event"] == "user_prompt_submit"]
-       orca = len(prompt_hooks) == 1 and prompt_hooks[0]["hookType"] == "command" and all(m in prompt_hooks[0]["target"] for m in ("ORCA_AGENT_HOOK_PORT", "ORCA_AGENT_HOOK_TOKEN"))
        async_only = [e for e in load_errors if async_pat.fullmatch(e)]
-       exempt = orca and len(async_only) == 1
+       exempt = len(async_only) == 1 and orca_status_async(async_only[0], hooks)
        errors = len(load_errors) - exempt
        for entry in hooks:
            if entry["event"] == "(plugin)":
-               if entry["hookType"] != "file" or not entry["target"]:
+               if entry["hookType"] == "file":
+                   declared = [Path(entry["target"])]
+               elif entry["hookType"] == "inline" and isinstance(entry.get("source"), dict) and isinstance(entry["source"].get("path"), str):
+                   declared = [Path(entry["source"]["path"]) / m for m in manifests]
+               else:
                    sys.exit(1)
                try:
-                   doc = json.loads(Path(entry["target"]).read_text())
-               except (OSError, ValueError):
+                   doc = json.loads(next(p for p in declared if p.is_file()).read_text())
+               except (OSError, ValueError, StopIteration):
                    sys.exit(1)
                if not isinstance(doc, dict) or not isinstance(doc.get("hooks"), dict):
                    sys.exit(1)
