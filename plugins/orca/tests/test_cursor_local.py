@@ -14,6 +14,7 @@ from pathlib import Path
 
 DOC = Path(__file__).resolve().parents[1] / "agents/cursor-local.md"
 ORCA_STATUS_TARGET = 'if [ -n "${ORCA_AGENT_HOOK_PORT-}" ] && [ -n "${ORCA_AGENT_HOOK_TOKEN-}" ]; then synthetic-orca-status; fi'
+ORCA_GROK_STATUS_TARGET = 'if [ -n "${ORCA_PANE_KEY-}" ]; then synthetic-orca-grok-status; fi'
 ORCA_ASYNC_ERROR = "hook settings:user_prompt_submit[0].hooks[0] in /synthetic/settings.json: field 'async' is not supported, so the hook runs without it"
 ORCA_CURSOR_EVENTS = ("beforeSubmitPrompt", "stop", "preToolUse", "postToolUse", "postToolUseFailure", "beforeShellExecution", "beforeMCPExecution", "afterAgentResponse")
 ORCA_CURSOR_LABELS = ("user_prompt_submit[0]", "pre_tool_use[0]", "pre_tool_use[1]", "pre_tool_use[2]", "post_tool_use[0]", "post_tool_use_failure[0]", "stop[0]", "stop[1]")
@@ -209,6 +210,12 @@ class CursorLocalLauncherTests(unittest.TestCase):
             for label in ORCA_CURSOR_LABELS
         ]
 
+    def write_claude_settings(self, prompt_groups: list[list[dict]]) -> Path:
+        path = self.home / ".claude/settings.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"hooks": {"UserPromptSubmit": [{"hooks": handlers} for handlers in prompt_groups]}}))
+        return path
+
     def write_inspect(
         self,
         load_errors: list[str] | None,
@@ -217,19 +224,27 @@ class CursorLocalLauncherTests(unittest.TestCase):
         prompt_hook_type: str = "command",
         extra_hooks: list[dict] = (),
         path: Path | None = None,
+        inline_plugins: list[dict[str, dict]] = (),
     ) -> None:
+        claude_source = {"type": "user", "path": str(self.home / ".claude")}
         hooks = []
         for i, plugin in enumerate(plugin_hooks):
             plugin_root = self.root / f"plugin-{i}"
             target = plugin_root / "hooks/hooks.json"
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(json.dumps({"hooks": plugin}))
-            hooks.append({"event": "(plugin)", "hookType": "file", "target": str(target), "source": {"plugin": {"pluginName": f"synthetic-{i}", "path": str(plugin_root)}}, "matcher": None})
+            hooks.append({"event": "(plugin)", "hookType": "file", "target": str(target), "source": {"type": "plugin", "plugin_name": f"synthetic-{i}", "path": str(plugin_root)}, "matcher": None})
+        for i, manifests in enumerate(inline_plugins):
+            plugin_root = self.root / f"plugin-inline-{i}"
+            for name, manifest in manifests.items():
+                (plugin_root / name).parent.mkdir(parents=True, exist_ok=True)
+                (plugin_root / name).write_text(json.dumps(manifest))
+            hooks.append({"event": "(plugin)", "hookType": "inline", "target": "", "source": {"type": "plugin", "plugin_name": f"synthetic-inline-{i}", "path": str(plugin_root)}, "matcher": None})
         prompt_hooks = [
-            {"event": "user_prompt_submit", "hookType": prompt_hook_type, "target": target, "source": {"user": {"path": "/synthetic/.claude"}}, "matcher": None}
+            {"event": "user_prompt_submit", "hookType": prompt_hook_type, "target": target, "source": claude_source, "matcher": None, "vendor": "claude", "compatibilityStatus": "enabled"}
             for target in prompt_targets
         ]
-        report: dict[str, object] = {"hooks": [{"event": "pre_tool_use", "hookType": "command", "target": "true", "source": {"user": {"path": "/synthetic/.claude"}}, "matcher": None}, *prompt_hooks, *extra_hooks, *hooks]}
+        report: dict[str, object] = {"hooks": [{"event": "pre_tool_use", "hookType": "command", "target": "true", "source": claude_source, "matcher": None, "vendor": "claude", "compatibilityStatus": "enabled"}, *prompt_hooks, *extra_hooks, *hooks]}
         if load_errors is not None:
             report["hookLoadErrors"] = load_errors
         (path or (self.root / "inspect.json")).write_text(json.dumps(report))
@@ -681,6 +696,31 @@ class CursorLocalLauncherTests(unittest.TestCase):
                 self.assertFalse((run_dir / "agent.out").exists())
                 self.assertFalse((run_dir / "cursor-hooks-disabled").exists())
         self.assertEqual(list(self.cci_log_dir.glob("*.json")), [])
+
+    def test_inline_plugin_hooks_beside_orca_status_hooks_from_grok_and_claude_launch(self) -> None:
+        branch = "fix/observed"
+        wt, head = init_repo(self.root / "repos/xi", branch=branch, remote_url="https://github.com/example/xi.git")
+        self.write_orca_home_cursor_hooks()
+        settings = self.write_claude_settings([[{"type": "command", "command": ORCA_STATUS_TARGET, "timeout": 10, "async": True}]])
+        async_error = f"hook settings:user_prompt_submit[0].hooks[0] in {settings}: field 'async' is not supported, so the hook runs without it"
+        grok_status = {"event": "user_prompt_submit", "hookType": "command", "target": ORCA_GROK_STATUS_TARGET, "source": {"type": "user", "path": str(self.home / ".grok/hooks")}, "matcher": None}
+        file_plugin = {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "synthetic-guard", "timeout": 30}]}]}
+        inline_plugin = {
+            ".claude-plugin/plugin.json": {"name": "synthetic-inline", "hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "synthetic-warm"}]}]}},
+            ".cursor-plugin/plugin.json": {"name": "synthetic-inline", "hooks": "./.cursor-plugin/hooks.json"},
+        }
+        self.write_inspect([async_error, *self.orca_cursor_errors()], [file_plugin], (ORCA_STATUS_TARGET,), extra_hooks=[grok_status], inline_plugins=[inline_plugin])
+        self.write_inspect([async_error], [file_plugin], (ORCA_STATUS_TARGET,), extra_hooks=[grok_status], inline_plugins=[inline_plugin], path=self.root / "inspect-nocursor.json")
+        run_dir, repo = self.run_setup(wt, branch)
+        cursor_hooks_env = self.root / "env-observed"
+        (run_dir / "prompt.md").write_text(json.dumps({"tag": "observed", "record_cursor_hooks_env": str(cursor_hooks_env)}) + "\n")
+
+        self.start_launch(run_dir, repo, "high", wt, "sess-ob", branch, check="hook-errors=0 exempt=orca-agent-status-async override=cursor-hooks-disabled")
+
+        (record,) = self.wait_for_cci_records(1)
+        self.assertEqual(record["kind"], "done")
+        self.assertEqual(parse_exit_record(record["text"])["head"], head)
+        self.assertEqual(cursor_hooks_env.read_text(), "false")
 
     def test_clean_plugin_hooks_launch(self) -> None:
         branch = "fix/clean"
