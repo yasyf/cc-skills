@@ -15,7 +15,7 @@ from pathlib import Path
 DOC = Path(__file__).resolve().parents[1] / "agents/cursor-local.md"
 ORCA_STATUS_TARGET = 'if [ -n "${ORCA_AGENT_HOOK_PORT-}" ] && [ -n "${ORCA_AGENT_HOOK_TOKEN-}" ]; then synthetic-orca-status; fi'
 ORCA_GROK_STATUS_TARGET = 'if [ -n "${ORCA_PANE_KEY-}" ]; then synthetic-orca-grok-status; fi'
-ORCA_ASYNC_ERROR = "hook settings:user_prompt_submit[0].hooks[0] in /synthetic/settings.json: field 'async' is not supported, so the hook runs without it"
+ORCA_STATUS_HANDLER = {"type": "command", "command": ORCA_STATUS_TARGET, "timeout": 10, "async": True}
 ORCA_CURSOR_EVENTS = ("beforeSubmitPrompt", "stop", "preToolUse", "postToolUse", "postToolUseFailure", "beforeShellExecution", "beforeMCPExecution", "afterAgentResponse")
 ORCA_CURSOR_LABELS = ("user_prompt_submit[0]", "pre_tool_use[0]", "pre_tool_use[1]", "pre_tool_use[2]", "post_tool_use[0]", "post_tool_use_failure[0]", "stop[0]", "stop[1]")
 
@@ -210,11 +210,13 @@ class CursorLocalLauncherTests(unittest.TestCase):
             for label in ORCA_CURSOR_LABELS
         ]
 
-    def write_claude_settings(self, prompt_groups: list[list[dict]]) -> Path:
+    def write_claude_settings(self, prompt_groups: list[list[dict]]) -> None:
         path = self.home / ".claude/settings.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps({"hooks": {"UserPromptSubmit": [{"hooks": handlers} for handlers in prompt_groups]}}))
-        return path
+
+    def orca_async_error(self) -> str:
+        return f"hook settings:user_prompt_submit[0].hooks[0] in {self.home / '.claude/settings.json'}: field 'async' is not supported, so the hook runs without it"
 
     def write_inspect(
         self,
@@ -539,12 +541,15 @@ class CursorLocalLauncherTests(unittest.TestCase):
                 "Setup": [{"hooks": [{"type": "command", "command": "synthetic-setup"}]}],
                 "PreToolUse": [{"hooks": [{"type": "command", "command": "synthetic-guard", "timeout": 5}]}],
             },
-        ])
+        ], inline_plugins=[{
+            ".grok-plugin/plugin.json": {"name": "synthetic-inline", "hooks": {"PreToolUse": [{"hooks": [{"type": "command", "command": "synthetic-inline-guard", "if": "Bash(git *)"}]}]}},
+            ".claude-plugin/plugin.json": {"name": "synthetic-inline", "hooks": {"PreToolUse": [{"hooks": [{"type": "command", "command": "synthetic-inline-guard"}]}]}},
+        }])
 
         with self.assertRaises(subprocess.CalledProcessError) as caught:
             self.start_launch(run_dir, repo, "high", wt, "sess-h", branch)
 
-        self.assertEqual(caught.exception.output.strip(), "hook-errors=3")
+        self.assertEqual(caught.exception.output.strip(), "hook-errors=4")
         self.assertNotIn("secret-value", caught.exception.output)
         self.assertNotIn("synthetic", caught.exception.output)
         self.assertFalse((run_dir / "agent.out").exists())
@@ -568,7 +573,9 @@ class CursorLocalLauncherTests(unittest.TestCase):
         wt, head = init_repo(self.root / "repos/theta", branch=branch, remote_url="https://github.com/example/theta.git")
         run_dir, repo = self.run_setup(wt, branch)
         (run_dir / "prompt.md").write_text(json.dumps({"tag": "orca"}) + "\n")
-        self.write_inspect([ORCA_ASYNC_ERROR.replace("[0].hooks[0]", "[2].hooks[1]")], [], (ORCA_STATUS_TARGET,))
+        plain = {"type": "command", "command": "synthetic-prompt-hook"}
+        self.write_claude_settings([[plain], [plain], [plain, ORCA_STATUS_HANDLER]])
+        self.write_inspect([self.orca_async_error().replace("[0].hooks[0]", "[2].hooks[1]")], [], ("synthetic-prompt-hook", ORCA_STATUS_TARGET))
 
         self.start_launch(run_dir, repo, "high", wt, "sess-o", branch, check="hook-errors=0 exempt=orca-agent-status-async")
 
@@ -580,19 +587,25 @@ class CursorLocalLauncherTests(unittest.TestCase):
         branch = "fix/mixed"
         wt, _ = init_repo(self.root / "repos/iota", branch=branch, remote_url="https://github.com/example/iota.git")
         port_only = 'if [ -n "${ORCA_AGENT_HOOK_PORT-}" ]; then synthetic-orca-status; fi'
+        guard = {"type": "command", "command": "synthetic-prompt-guard", "async": True}
+        without_async = {key: value for key, value in ORCA_STATUS_HANDLER.items() if key != "async"}
+        error = self.orca_async_error()
         cases = {
-            "token reference missing": ([ORCA_ASYNC_ERROR], (port_only,), "command", "hook-errors=1"),
-            "second prompt hook": ([ORCA_ASYNC_ERROR], (ORCA_STATUS_TARGET, "synthetic-prompt-hook"), "command", "hook-errors=1"),
-            "non-command prompt hook": ([ORCA_ASYNC_ERROR], (ORCA_STATUS_TARGET,), "http", "hook-errors=1"),
-            "arbitrary mixed fields": ([ORCA_ASYNC_ERROR.replace("'async'", "'async', 'custom'")], (ORCA_STATUS_TARGET,), "command", "hook-errors=1"),
-            "async on another event": ([ORCA_ASYNC_ERROR.replace("user_prompt_submit", "session_start")], (ORCA_STATUS_TARGET,), "command", "hook-errors=1"),
-            "pascalcase event name": ([ORCA_ASYNC_ERROR.replace("user_prompt_submit", "UserPromptSubmit")], (ORCA_STATUS_TARGET,), "command", "hook-errors=1"),
-            "two async errors": ([ORCA_ASYNC_ERROR, ORCA_ASYNC_ERROR.replace("[0].hooks[0]", "[1].hooks[0]")], (ORCA_STATUS_TARGET,), "command", "hook-errors=2"),
-            "another error alongside": ([ORCA_ASYNC_ERROR, "hook settings:setup[0].hooks[0] in /synthetic/settings.json: unknown hook event"], (ORCA_STATUS_TARGET,), "command", "hook-errors=1 exempt=orca-agent-status-async"),
+            "token reference missing": ([[{**ORCA_STATUS_HANDLER, "command": port_only}]], [error], (port_only,), "command", "hook-errors=1"),
+            "error names another handler": ([[guard, without_async]], [error], ("synthetic-prompt-guard", ORCA_STATUS_TARGET), "command", "hook-errors=1"),
+            "named handler sets no async": ([[without_async]], [error], (ORCA_STATUS_TARGET,), "command", "hook-errors=1"),
+            "no handler at the named index": ([], [error], (ORCA_STATUS_TARGET,), "command", "hook-errors=1"),
+            "non-command prompt hook": ([[ORCA_STATUS_HANDLER]], [error], (ORCA_STATUS_TARGET,), "http", "hook-errors=1"),
+            "arbitrary mixed fields": ([[ORCA_STATUS_HANDLER]], [error.replace("'async'", "'async', 'custom'")], (ORCA_STATUS_TARGET,), "command", "hook-errors=1"),
+            "async on another event": ([[ORCA_STATUS_HANDLER]], [error.replace("user_prompt_submit", "session_start")], (ORCA_STATUS_TARGET,), "command", "hook-errors=1"),
+            "pascalcase event name": ([[ORCA_STATUS_HANDLER]], [error.replace("user_prompt_submit", "UserPromptSubmit")], (ORCA_STATUS_TARGET,), "command", "hook-errors=1"),
+            "two async errors": ([[ORCA_STATUS_HANDLER], [ORCA_STATUS_HANDLER]], [error, error.replace("[0].hooks[0]", "[1].hooks[0]")], (ORCA_STATUS_TARGET,), "command", "hook-errors=2"),
+            "another error alongside": ([[ORCA_STATUS_HANDLER]], [error, "hook settings:setup[0].hooks[0] in /synthetic/settings.json: unknown hook event"], (ORCA_STATUS_TARGET,), "command", "hook-errors=1 exempt=orca-agent-status-async"),
         }
-        for name, (load_errors, prompt_targets, hook_type, printed) in cases.items():
+        for name, (prompt_groups, load_errors, prompt_targets, hook_type, printed) in cases.items():
             with self.subTest(name):
                 run_dir, repo = self.run_setup(wt, branch)
+                self.write_claude_settings(prompt_groups)
                 self.write_inspect(load_errors, [], prompt_targets, prompt_hook_type=hook_type)
 
                 with self.assertRaises(subprocess.CalledProcessError) as caught:
@@ -608,6 +621,13 @@ class CursorLocalLauncherTests(unittest.TestCase):
         cursor_hooks = self.root / "plugin-cursor-flat/.cursor-plugin/hooks.json"
         cursor_hooks.parent.mkdir(parents=True, exist_ok=True)
         cursor_hooks.write_text(json.dumps({"version": 1, "hooks": {"sessionStart": [{"command": "synthetic-start"}]}}))
+        no_manifest = self.root / "plugin-no-manifest"
+        no_manifest.mkdir()
+        path_first = self.root / "plugin-path-first"
+        for name, hooks in ((".grok-plugin/plugin.json", "./hooks/hooks.json"), (".claude-plugin/plugin.json", {"SessionStart": [{"hooks": [{"type": "command", "command": "synthetic-start"}]}]})):
+            (path_first / name).parent.mkdir(parents=True)
+            (path_first / name).write_text(json.dumps({"name": "synthetic", "hooks": hooks}))
+        inline = {"event": "(plugin)", "hookType": "inline", "target": ""}
         cases = {
             "invalid json": "{not-json",
             "non-object root": json.dumps([]),
@@ -615,7 +635,9 @@ class CursorLocalLauncherTests(unittest.TestCase):
             "null hookLoadErrors": json.dumps({"hookLoadErrors": None, "hooks": []}),
             "non-string load error": json.dumps({"hookLoadErrors": [123], "hooks": []}),
             "malformed hook entry": json.dumps({"hooks": [{"event": "user_prompt_submit", "hookType": "command"}]}),
-            "inline plugin hook": json.dumps({"hooks": [{"event": "(plugin)", "hookType": "inline", "target": ""}]}),
+            "inline plugin hook without a plugin path": json.dumps({"hooks": [inline]}),
+            "inline plugin hook without a manifest": json.dumps({"hooks": [{**inline, "source": {"type": "plugin", "plugin_name": "synthetic", "path": str(no_manifest)}}]}),
+            "inline plugin hook whose first manifest declares a path": json.dumps({"hooks": [{**inline, "source": {"type": "plugin", "plugin_name": "synthetic", "path": str(path_first)}}]}),
             "cursor-format plugin file": json.dumps({"hooks": [{"event": "(plugin)", "hookType": "file", "target": str(cursor_hooks)}]}),
         }
         for name, raw in cases.items():
@@ -645,8 +667,9 @@ class CursorLocalLauncherTests(unittest.TestCase):
 
         home_cursor = self.write_orca_home_cursor_hooks()
         before = home_cursor.read_text()
-        self.write_inspect([*self.orca_cursor_errors(), ORCA_ASYNC_ERROR], [], (ORCA_STATUS_TARGET,))
-        self.write_inspect([ORCA_ASYNC_ERROR], [], (ORCA_STATUS_TARGET,), path=self.root / "inspect-nocursor.json")
+        self.write_claude_settings([[ORCA_STATUS_HANDLER]])
+        self.write_inspect([*self.orca_cursor_errors(), self.orca_async_error()], [], (ORCA_STATUS_TARGET,))
+        self.write_inspect([self.orca_async_error()], [], (ORCA_STATUS_TARGET,), path=self.root / "inspect-nocursor.json")
         run_orca, repo = self.run_setup(wt, branch)
         env_orca = self.root / "env-orca"
         (run_orca / "prompt.md").write_text(json.dumps({"tag": "orca-cursor", "record_cursor_hooks_env": str(env_orca)}) + "\n")
@@ -679,7 +702,7 @@ class CursorLocalLauncherTests(unittest.TestCase):
             ("missing home cursor hooks", lambda: (self.write_inspect(home_errors, []), self.write_inspect(None, [], path=nocursor)), "hook-errors=8", ["<unset>"]),
             ("project cursor hooks guard", lambda: (self.write_orca_home_cursor_hooks(), proj_cursor.parent.mkdir(parents=True, exist_ok=True), proj_cursor.write_text(json.dumps({"version": 1, "hooks": {"preToolUse": [{"command": "synthetic-guard"}]}})), self.write_inspect(home_errors, []), self.write_inspect(None, [], path=nocursor)), "hook-errors=8", ["<unset>"]),
             ("extra non-orca home entry", lambda: (self.write_orca_home_cursor_hooks({"stop": [{"command": f"/bin/sh {self.home / '.orca/agent-hooks/cursor-hook.sh'}", "timeout": 10}, {"command": "synthetic-extra"}]}), self.write_inspect(home_errors, []), self.write_inspect(None, [], path=nocursor)), "hook-errors=8", ["<unset>"]),
-            ("enabled cursor hook present", lambda: (self.write_orca_home_cursor_hooks(), self.write_inspect(home_errors, [], extra_hooks=[{"event": "pre_tool_use", "hookType": "command", "target": "synthetic-cursor", "vendor": "cursor", "source": {"user": {"path": str(self.home / ".cursor")}}, "matcher": None}]), self.write_inspect(None, [], path=nocursor)), "hook-errors=8", ["<unset>"]),
+            ("enabled cursor hook present", lambda: (self.write_orca_home_cursor_hooks(), self.write_inspect(home_errors, [], extra_hooks=[{"event": "pre_tool_use", "hookType": "command", "target": "synthetic-cursor", "vendor": "cursor", "source": {"type": "user", "path": str(self.home / ".cursor")}, "matcher": None}]), self.write_inspect(None, [], path=nocursor)), "hook-errors=8", ["<unset>"]),
             ("substituted project path among eight", lambda: (self.write_orca_home_cursor_hooks(), self.write_inspect(substituted_errors, []), self.write_inspect(None, [], path=nocursor)), "hook-errors=8", ["<unset>", "false"]),
             ("different error remains after override", lambda: (self.write_orca_home_cursor_hooks(), self.write_inspect([*home_errors, "hook settings:setup[0].hooks[0] in /synthetic/settings.json: unknown hook event"], []), self.write_inspect(["hook settings:setup[0].hooks[0] in /synthetic/settings.json: unknown hook event"], [], path=nocursor)), "hook-errors=1", ["<unset>", "false"]),
             ("unexpected extra cursor error hidden", lambda: (self.write_orca_home_cursor_hooks(), self.write_inspect([*home_errors, f"hook hooks:session_start[0] in {home_cursor}: this Cursor hook won't run, because `[features] cursor_hook_entries` is off, so Grok runs none of this file's own entries"], []), self.write_inspect(None, [], path=nocursor)), "hook-errors=9", ["<unset>", "false"]),
@@ -701,16 +724,15 @@ class CursorLocalLauncherTests(unittest.TestCase):
         branch = "fix/observed"
         wt, head = init_repo(self.root / "repos/xi", branch=branch, remote_url="https://github.com/example/xi.git")
         self.write_orca_home_cursor_hooks()
-        settings = self.write_claude_settings([[{"type": "command", "command": ORCA_STATUS_TARGET, "timeout": 10, "async": True}]])
-        async_error = f"hook settings:user_prompt_submit[0].hooks[0] in {settings}: field 'async' is not supported, so the hook runs without it"
+        self.write_claude_settings([[ORCA_STATUS_HANDLER]])
         grok_status = {"event": "user_prompt_submit", "hookType": "command", "target": ORCA_GROK_STATUS_TARGET, "source": {"type": "user", "path": str(self.home / ".grok/hooks")}, "matcher": None}
         file_plugin = {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "synthetic-guard", "timeout": 30}]}]}
         inline_plugin = {
             ".claude-plugin/plugin.json": {"name": "synthetic-inline", "hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "synthetic-warm"}]}]}},
             ".cursor-plugin/plugin.json": {"name": "synthetic-inline", "hooks": "./.cursor-plugin/hooks.json"},
         }
-        self.write_inspect([async_error, *self.orca_cursor_errors()], [file_plugin], (ORCA_STATUS_TARGET,), extra_hooks=[grok_status], inline_plugins=[inline_plugin])
-        self.write_inspect([async_error], [file_plugin], (ORCA_STATUS_TARGET,), extra_hooks=[grok_status], inline_plugins=[inline_plugin], path=self.root / "inspect-nocursor.json")
+        self.write_inspect([self.orca_async_error(), *self.orca_cursor_errors()], [file_plugin], (ORCA_STATUS_TARGET,), extra_hooks=[grok_status], inline_plugins=[inline_plugin])
+        self.write_inspect([self.orca_async_error()], [file_plugin], (ORCA_STATUS_TARGET,), extra_hooks=[grok_status], inline_plugins=[inline_plugin], path=self.root / "inspect-nocursor.json")
         run_dir, repo = self.run_setup(wt, branch)
         cursor_hooks_env = self.root / "env-observed"
         (run_dir / "prompt.md").write_text(json.dumps({"tag": "observed", "record_cursor_hooks_env": str(cursor_hooks_env)}) + "\n")
