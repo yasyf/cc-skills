@@ -22,7 +22,7 @@ Read a page only when its row's condition holds:
 
 ## Pick the depth first
 
-**Express** is for "just open the PR", "just ship it", "get this in" — and for any change small enough that the research would cost more than the review it saves. Orient, write, ship, hand off the watch. Skip the style scout and its card, the voice calibration, and the prose gate. Do not ask whether express is wanted: the phrasing already said so, and confirming it is the delay the user was avoiding.
+**Express** is for "just open the PR", "just ship it", "get this in" — and for any change small enough that the research would cost more than the review it saves. Orient, justify every line, write, ship, hand off the watch. Skip the style scout and its card, the voice calibration, and the prose gate. Do not ask whether express is wanted: the phrasing already said so, and confirming it is the delay the user was avoiding.
 
 ```bash
 ccx vcs lane --json
@@ -30,7 +30,20 @@ ccx vcs diff
 ccx vcs ship --no-watch --pr-title-file "$TITLE" --pr-body-file "$BODY"
 ```
 
-The body still says what changed and why, in the repo's template when it has one, and the title still matches the grammar of the last few merged PRs — one `gh pr list --state merged --limit 5 --json title` read, not a scout. Express drops research, never the body: a bodyless PR is the one thing no lane ships.
+The body still says what changed and why, in the repo's template when it has one, and the title still matches the grammar of the last few merged PRs — one `gh pr list --state merged --limit 5 --json title` read, not a scout. Express drops research, never the body or the line check below: no lane ships a bodyless PR or an unread diff.
+
+## Justify every line
+
+Before writing the body, at either depth, read the whole diff against its base and find the reason each added line has to exist: something the change must do, or a case you can show happens by naming the caller or state that reaches it. Delete the lines without one, tests included, and ship what is left. Run the check again before each push that adds code to an open PR.
+
+Read a delegate's code the same way. A green build and an approving review say the lines work; neither says they are needed, and every extra line costs the owner on each later change.
+
+What usually goes:
+
+- a guard for a state that a type, an earlier check or the data model already rules out
+- new code for what an existing helper does, or a second lookup of something already loaded
+- an option, wrapper or type used once
+- a test that repeats another's setup or case, or builds a state that cannot occur
 
 ## Write
 
